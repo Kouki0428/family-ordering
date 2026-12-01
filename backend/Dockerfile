@@ -1,7 +1,7 @@
 # 后端 Dockerfile
 # 使用国内可用的 Python 镜像
 
-FROM registry.cn-hangzhou.aliyuncs.com/library/python:3.11-slim
+FROM python:3.11-slim
 
 WORKDIR /app
 
