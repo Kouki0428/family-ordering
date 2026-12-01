@@ -1,10 +1,14 @@
 """菜单管理 API"""
+from datetime import datetime
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
-from typing import List, Optional
+
+from app.auth import get_current_admin
 from app.database import get_db
-from app.models import Menu
+from app.models import Menu, User
 
 router = APIRouter(prefix="/api/menus", tags=["menus"])
 
@@ -27,16 +31,36 @@ class MenuUpdate(BaseModel):
     is_available: Optional[bool] = None
 
 
-@router.get("/", response_model=List[Menu])
-def list_menus(meal_type: Optional[str] = None, db: Session = Depends(get_db)):
-    """获取所有可售菜单，可按餐段筛选"""
-    query = db.query(Menu).filter(Menu.is_available == 1)
+class MenuOut(BaseModel):
+    id: int
+    name: str
+    category: str
+    meal_type: str
+    description: str = ""
+    image_url: str = ""
+    is_available: int
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    model_config = {"from_attributes": True}
+
+
+@router.get("/", response_model=List[MenuOut])
+def list_menus(
+    meal_type: Optional[str] = None,
+    include_unavailable: bool = False,
+    db: Session = Depends(get_db),
+):
+    """获取菜单；默认只返回可售菜品，管理员后台可查看下架菜品"""
+    query = db.query(Menu)
+    if not include_unavailable:
+        query = query.filter(Menu.is_available == 1)
     if meal_type:
         query = query.filter(Menu.meal_type == meal_type)
-    return query.all()
+    return query.order_by(Menu.id).all()
 
 
-@router.get("/{menu_id}", response_model=Menu)
+@router.get("/{menu_id}", response_model=MenuOut)
 def get_menu(menu_id: int, db: Session = Depends(get_db)):
     """获取单个菜单详情"""
     menu = db.query(Menu).filter(Menu.id == menu_id).first()
@@ -45,15 +69,23 @@ def get_menu(menu_id: int, db: Session = Depends(get_db)):
     return menu
 
 
-@router.post("/", response_model=Menu)
-def create_menu(menu: MenuCreate, db: Session = Depends(get_db)):
-    """创建新菜单"""
+@router.post("/", response_model=MenuOut)
+def create_menu(
+    menu: MenuCreate,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    """创建新菜单（管理员）"""
+    name = menu.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="菜品名称不能为空")
+
     db_menu = Menu(
-        name=menu.name,
-        category=menu.category,
-        meal_type=menu.meal_type,
-        description=menu.description,
-        image_url=menu.image_url,
+        name=name,
+        category=menu.category or "其他",
+        meal_type=menu.meal_type or "早餐",
+        description=menu.description or "",
+        image_url=menu.image_url or "",
         is_available=1 if menu.is_available else 0,
     )
     db.add(db_menu)
@@ -62,24 +94,39 @@ def create_menu(menu: MenuCreate, db: Session = Depends(get_db)):
     return db_menu
 
 
-@router.put("/{menu_id}", response_model=Menu)
-def update_menu(menu_id: int, menu: MenuUpdate, db: Session = Depends(get_db)):
-    """更新菜单"""
+@router.put("/{menu_id}", response_model=MenuOut)
+def update_menu(
+    menu_id: int,
+    menu: MenuUpdate,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    """更新菜单（管理员）"""
     db_menu = db.query(Menu).filter(Menu.id == menu_id).first()
     if not db_menu:
         raise HTTPException(status_code=404, detail="菜单不存在")
-    for field, value in menu.dict(exclude_unset=True).items():
+
+    for field, value in menu.model_dump(exclude_unset=True).items():
+        if field == "name" and value is not None:
+            value = value.strip()
+            if not value:
+                raise HTTPException(status_code=400, detail="菜品名称不能为空")
         if field == "is_available" and value is not None:
             value = 1 if value else 0
         setattr(db_menu, field, value)
+
     db.commit()
     db.refresh(db_menu)
     return db_menu
 
 
 @router.delete("/{menu_id}")
-def delete_menu(menu_id: int, db: Session = Depends(get_db)):
-    """删除菜单"""
+def delete_menu(
+    menu_id: int,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(get_current_admin),
+):
+    """删除菜单（管理员）"""
     db_menu = db.query(Menu).filter(Menu.id == menu_id).first()
     if not db_menu:
         raise HTTPException(status_code=404, detail="菜单不存在")

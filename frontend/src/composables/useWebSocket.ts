@@ -32,6 +32,7 @@ export function initWebSocket() {
   }
 
   ws.onmessage = (event) => {
+    if (event.data === 'pong') return
     try {
       const data = JSON.parse(event.data)
       wsMessage.value = data

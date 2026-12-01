@@ -21,7 +21,9 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
-      window.location.href = '/login'
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
     }
     return Promise.reject(error)
   }
@@ -43,10 +45,13 @@ export const authApi = {
 
 // 菜单相关
 export const menuApi = {
-  list: (mealType?: string) => {
-    const params = mealType ? `?meal_type=${mealType}` : ''
-    return api.get(`/api/menus/${params}`).then(r => r.data)
-  },
+  list: (mealType?: string, includeUnavailable = false) =>
+    api.get('/api/menus/', {
+      params: {
+        ...(mealType ? { meal_type: mealType } : {}),
+        ...(includeUnavailable ? { include_unavailable: true } : {}),
+      },
+    }).then(r => r.data),
   get: (id: number) => api.get(`/api/menus/${id}`).then(r => r.data),
   create: (data: any) => api.post('/api/menus/', data).then(r => r.data),
   update: (id: number, data: any) => api.put(`/api/menus/${id}`, data).then(r => r.data),
@@ -56,6 +61,7 @@ export const menuApi = {
 // 订单相关
 export const orderApi = {
   listAll: () => api.get('/api/orders/all').then(r => r.data),
+  listActive: () => api.get('/api/orders/active').then(r => r.data),
   get: (id: number) => api.get(`/api/orders/${id}`).then(r => r.data),
   create: (data: any) => api.post('/api/orders/', data).then(r => r.data),
   updateStatus: (id: number, status: string) =>
@@ -72,8 +78,7 @@ export const usersApi = {
 // WebSocket 连接
 export function createWebSocket(): WebSocket {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const ws = new WebSocket(`${protocol}//${window.location.host}/ws`)
-  return ws
+  return new WebSocket(`${protocol}//${window.location.host}/ws`)
 }
 
 export default api

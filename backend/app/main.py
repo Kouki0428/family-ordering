@@ -1,25 +1,36 @@
 """FastAPI 应用入口"""
+import os
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-import os
 
 from app.database import init_db
 from app.websocket import manager
 from app.routers import menus, orders, auth, users
 
-# 创建 FastAPI 应用
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """启动时初始化数据库"""
+    init_db()
+    yield
+
+
 app = FastAPI(
     title="家庭点餐系统 API",
     description="基于 FastAPI + SQLite + WebSocket 的家庭点餐服务",
-    version="1.0.0",
+    version="1.1.0",
+    lifespan=lifespan,
 )
 
-# CORS 配置（允许内网所有来源）
+# CORS 配置（内网使用；通配符时不能同时允许凭证）
+origins = [origin.strip() for origin in os.environ.get("CORS_ORIGINS", "*").split(",")]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
-    allow_credentials=True,
+    allow_origins=origins,
+    allow_credentials="*" not in origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -29,12 +40,6 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(menus.router)
 app.include_router(orders.router)
-
-
-@app.on_event("startup")
-def on_startup():
-    """启动时初始化数据库"""
-    init_db()
 
 
 @app.get("/")
@@ -51,22 +56,16 @@ def health():
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    """
-    WebSocket 端点：客户端连接后实时接收订单推送
-    消息格式示例：
-    {
-        "type": "order_created",
-        "data": { "order": {...} }
-    }
-    """
+    """WebSocket 端点：客户端连接后实时接收订单推送"""
     await manager.connect(websocket)
     try:
-        # 保持连接，接收客户端心跳
         while True:
             data = await websocket.receive_text()
             if data == "ping":
                 await websocket.send_text("pong")
     except WebSocketDisconnect:
+        manager.disconnect(websocket)
+    except Exception:
         manager.disconnect(websocket)
 
 

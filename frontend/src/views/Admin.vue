@@ -52,11 +52,10 @@
               <el-table-column prop="id" label="订单号" width="80" />
               <el-table-column prop="status" label="状态" width="120">
                 <template #default="{ row }">
-                  <el-tag :type="row.status === '预订' ? 'warning' : 'primary'">
-                    {{ row.status }}
-                  </el-tag>
+                  <el-tag :type="getStatusTagType(row.status)">{{ row.status }}</el-tag>
                 </template>
               </el-table-column>
+              <el-table-column prop="meal_type" label="餐段" width="80" />
               <el-table-column prop="items" label="菜品" min-width="250">
                 <template #default="{ row }">
                   <span v-for="(item, i) in row.items" :key="i">
@@ -73,23 +72,31 @@
               <el-table-column prop="created_at" label="下单时间" width="180">
                 <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
               </el-table-column>
-              <el-table-column label="操作" width="150">
+              <el-table-column label="操作" width="260">
                 <template #default="{ row }">
                   <el-button
-                    v-if="row.status === '预订'"
+                    v-if="row.status === '待确认'"
                     type="primary"
                     size="small"
-                    @click="updateOrderStatus(row.id, '待确认')"
+                    @click="updateOrderStatus(row.id, '预订')"
                   >
                     确认订单
                   </el-button>
                   <el-button
-                    v-if="row.status === '待确认'"
-                    type="success"
+                    v-if="row.status === '预订'"
+                    type="warning"
                     size="small"
-                    @click="updateOrderStatus(row.id, '预订')"
+                    @click="updateOrderStatus(row.id, '待确认')"
                   >
                     退回
+                  </el-button>
+                  <el-button
+                    v-if="row.status !== '已完成'"
+                    type="success"
+                    size="small"
+                    @click="updateOrderStatus(row.id, '已完成')"
+                  >
+                    完成
                   </el-button>
                 </template>
               </el-table-column>
@@ -202,7 +209,7 @@ const menuForm = ref({
 
 const loadMenus = async () => {
   try {
-    menus.value = await menuApi.list()
+    menus.value = await menuApi.list(undefined, true)
   } catch (e) {
     ElMessage.error('加载菜单失败')
   }
@@ -278,6 +285,12 @@ const updateOrderStatus = async (id: number, status: string) => {
   }
 }
 
+const getStatusTagType = (status: string) => {
+  if (status === '待确认') return 'warning'
+  if (status === '预订') return 'primary'
+  return 'info'
+}
+
 const getMealTypeIcon = (mealType: string) => {
   const icons: Record<string, string> = {
     '早餐': '🌅',
@@ -292,7 +305,7 @@ const formatDate = (date: string) => {
   return new Date(date).toLocaleString('zh-CN')
 }
 
-const updateUserRole = async (userId: number, role: 'is_admin' | 'is_cooker', value: boolean) => {
+const updateUserRole = async (userId: number, role: 'is_admin', value: boolean) => {
   try {
     await usersApi.update(userId, { [role]: value })
     ElMessage.success('权限已更新')
@@ -339,6 +352,12 @@ onMounted(() => {
           '新订单',
           `订单 #${data.data?.order?.id} 已提交`,
           'warning'
+        )
+      } else if (data.type === 'order_status_changed') {
+        showNotification(
+          '订单更新',
+          `订单 #${data.data?.order?.id} 状态已更新为 ${data.data?.order?.status}`,
+          'success'
         )
       }
     }

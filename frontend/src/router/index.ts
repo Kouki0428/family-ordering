@@ -1,37 +1,43 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import Order from './views/Order.vue'
-import Admin from './views/Admin.vue'
-import Kitchen from './views/Kitchen.vue'
-import Login from './views/Login.vue'
+import Order from '../views/Order.vue'
+import Admin from '../views/Admin.vue'
+import Kitchen from '../views/Kitchen.vue'
+import Login from '../views/Login.vue'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', redirect: '/login' },
     { path: '/login', component: Login, name: 'login' },
-    { path: '/order/:token?', component: Order, name: 'order' },
+    { path: '/order', component: Order, name: 'order', meta: { requiresAuth: true } },
     { path: '/admin', component: Admin, name: 'admin', meta: { requiresAuth: true, adminOnly: true } },
     { path: '/kitchen', component: Kitchen, name: 'kitchen' },
+    { path: '/:pathMatch(.*)*', redirect: '/login' },
   ],
 })
 
-// 路由守卫：检查登录状态
-router.beforeEach((to, from, next) => {
+router.beforeEach((to, _from, next) => {
   const token = localStorage.getItem('token')
-  const user = localStorage.getItem('user')
-  
+
   if (to.meta.requiresAuth && !token) {
     next('/login')
-  } else if (to.meta.adminOnly && user) {
-    const isAdmin = JSON.parse(user).is_admin
+    return
+  }
+
+  if (to.meta.adminOnly) {
+    let isAdmin = false
+    try {
+      isAdmin = !!JSON.parse(localStorage.getItem('user') || '{}').is_admin
+    } catch {
+      isAdmin = false
+    }
     if (!isAdmin) {
       next('/order')
-    } else {
-      next()
+      return
     }
-  } else {
-    next()
   }
+
+  next()
 })
 
 export default router

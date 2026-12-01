@@ -27,7 +27,7 @@
       </div>
     </div>
 
-    <!-- 做餐模式：待确认订单 -->
+    <!-- 做餐模式：待确认 / 制作中订单 -->
     <div v-if="currentMode === 'cook'" class="cook-section">
       <h2>📋 待确认订单</h2>
       <div v-if="pendingOrders.length === 0" class="empty-tip">
@@ -38,6 +38,7 @@
           <div class="order-header">
             <span class="order-id">#{{ order.id }}</span>
             <el-tag type="warning">待确认</el-tag>
+            <el-tag size="small" type="info">{{ order.meal_type }} · {{ order.username || '家人' }}</el-tag>
             <span class="order-time">{{ formatDate(order.created_at) }}</span>
           </div>
           <div class="order-items">
@@ -49,8 +50,33 @@
             <el-tag type="info">备注: {{ order.note }}</el-tag>
           </div>
           <div class="order-actions">
-            <el-button type="success" @click="confirmOrder(order.id)">
+            <el-button type="success" @click="updateOrderStatus(order.id, '预订')">
               确认订单（开始制作）
+            </el-button>
+          </div>
+        </el-card>
+      </div>
+
+      <h2 v-if="makingOrders.length" class="section-title">🍳 制作中</h2>
+      <div v-if="makingOrders.length" class="order-list">
+        <el-card v-for="order in makingOrders" :key="order.id" class="making-order-card">
+          <div class="order-header">
+            <span class="order-id">#{{ order.id }}</span>
+            <el-tag type="primary">预订</el-tag>
+            <el-tag size="small" type="info">{{ order.meal_type }} · {{ order.username || '家人' }}</el-tag>
+            <span class="order-time">{{ formatDate(order.created_at) }}</span>
+          </div>
+          <div class="order-items">
+            <div v-for="(item, index) in order.items" :key="index">
+              <span>{{ item.name }} × {{ item.quantity }}</span>
+            </div>
+          </div>
+          <div class="order-note" v-if="order.note">
+            <el-tag type="info">备注: {{ order.note }}</el-tag>
+          </div>
+          <div class="order-actions">
+            <el-button type="success" @click="updateOrderStatus(order.id, '已完成')">
+              完成
             </el-button>
           </div>
         </el-card>
@@ -132,6 +158,7 @@ const note = ref('')
 const cartVisible = ref(false)
 const selectedMealType = ref('早餐')
 const pendingOrders = ref<any[]>([])
+const makingOrders = ref<any[]>([])
 const currentMode = ref<'order' | 'cook'>('order')
 const defaultImage = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"><rect fill="%23e0e0e0" width="200" height="150"/><text x="100" y="80" font-size="14" fill="%23999" text-anchor="middle">暂无图片</text></svg>'
 
@@ -143,10 +170,11 @@ const loadMenus = async () => {
   }
 }
 
-const loadPendingOrders = async () => {
+const loadCookOrders = async () => {
   try {
     const allOrders = await orderApi.listAll()
-    pendingOrders.value = allOrders.filter(o => o.status === '待确认')
+    pendingOrders.value = allOrders.filter((o: any) => o.status === '待确认')
+    makingOrders.value = allOrders.filter((o: any) => o.status === '预订')
   } catch (e) {
     console.error('加载订单失败')
   }
@@ -177,6 +205,7 @@ const submitOrder = async () => {
     await orderApi.create({
       items: cart.value,
       note: note.value,
+      meal_type: selectedMealType.value,
     })
     ElMessage.success('预订已提交，等待确认')
     cart.value = []
@@ -187,20 +216,20 @@ const submitOrder = async () => {
   }
 }
 
-const confirmOrder = async (orderId: number) => {
+const updateOrderStatus = async (orderId: number, status: string) => {
   try {
-    await orderApi.updateStatus(orderId, '预订')
-    ElMessage.success('订单已确认，开始制作')
-    loadPendingOrders()
+    await orderApi.updateStatus(orderId, status)
+    ElMessage.success(status === '已完成' ? '订单已完成' : '订单已确认，开始制作')
+    loadCookOrders()
   } catch (e) {
-    ElMessage.error('确认失败')
+    ElMessage.error('更新失败')
   }
 }
 
 const toggleMode = () => {
   currentMode.value = currentMode.value === 'cook' ? 'order' : 'cook'
   if (currentMode.value === 'cook') {
-    loadPendingOrders()
+    loadCookOrders()
   }
 }
 
@@ -221,6 +250,7 @@ const logout = () => {
 
 // 监听 WebSocket 消息
 let removeCallback: (() => void) | null = null
+let refreshTimer: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
   currentMode.value = 'order'
   loadMenus()
@@ -230,7 +260,7 @@ onMounted(() => {
     if (data.type === 'order_created' || data.type === 'order_status_changed') {
       // 做餐模式下自动刷新待确认订单
       if (currentMode.value === 'cook') {
-        loadPendingOrders()
+        loadCookOrders()
       }
       
       // 显示通知
@@ -255,12 +285,15 @@ onUnmounted(() => {
   if (removeCallback) {
     removeCallback()
   }
+  if (refreshTimer) {
+    clearInterval(refreshTimer)
+  }
 })
 
-// 定期刷新待确认订单（做餐模式，每 30 秒）
-setInterval(() => {
+// 定期刷新做餐订单（每 30 秒兜底）
+refreshTimer = setInterval(() => {
   if (currentMode.value === 'cook') {
-    loadPendingOrders()
+    loadCookOrders()
   }
 }, 30000)
 </script>
@@ -348,6 +381,16 @@ setInterval(() => {
 .pending-order-card {
   background: #fff;
   border: 2px solid #e6a23c;
+}
+
+.making-order-card {
+  background: #fff;
+  border: 2px solid #409eff;
+}
+
+.section-title {
+  margin: 24px 0 15px 0;
+  color: #333;
 }
 
 .order-header {

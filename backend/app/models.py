@@ -37,7 +37,8 @@ class Order(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # 下单用户
-    status = Column(String(20), nullable=False, default="预订")  # 预订/待确认
+    status = Column(String(20), nullable=False, default="待确认")  # 待确认/预订/已完成
+    meal_type = Column(String(20), nullable=False, default="早餐")  # 餐段
     items = Column(JSON, nullable=False)  # 点餐项列表 [{menu_id, name, quantity}]
     note = Column(Text, default="")  # 备注
     created_at = Column(DateTime, default=datetime.utcnow)
