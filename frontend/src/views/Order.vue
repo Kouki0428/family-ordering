@@ -1,362 +1,282 @@
 <template>
   <div class="glass-page">
     <div class="glass-shell">
-      <!-- 顶部栏 -->
-      <div class="glass-card glass-topbar">
+      <div class="glass glass-lip glass-topbar">
         <div class="glass-brand">
-          <div class="glass-mark">🍽️</div>
+          <div class="glass-mark">🍜</div>
           <div>
-            <h1 class="glass-title">家庭点餐</h1>
-            <p class="glass-subtitle">选好餐段，给家人加点菜</p>
+            <h1 class="glass-title">家庭报餐</h1>
+            <p class="glass-subtitle">选菜、指定给谁，提交后等人认领掌勺</p>
           </div>
-          <span class="glass-chip" :class="currentMode === 'cook' ? 'warm' : 'teal'">
-            {{ currentMode === 'cook' ? '👨‍🍳 做餐模式' : '🍽️ 订餐模式' }}
-          </span>
-          <span class="glass-chip" :class="wsConnected ? 'teal' : 'coral'">
-            <span class="pulse-dot">{{ wsConnected ? '●' : '○' }}</span>
-            {{ wsConnected ? '实时连接' : '已断开' }}
-          </span>
         </div>
         <div class="glass-actions">
-          <el-button
-            :type="currentMode === 'cook' ? 'success' : 'default'"
-            @click="toggleMode"
-          >
-            {{ currentMode === 'cook' ? '切换到订餐' : '切换到做餐' }}
-          </el-button>
-          <el-button type="primary" :disabled="cart.length === 0" @click="cartVisible = true">
-            购物车 ({{ cart.length }})
-          </el-button>
-          <el-button text @click="logout">退出</el-button>
+          <nav class="desktop-nav">
+            <button class="active">🍽️ 报餐</button>
+            <button @click="router.push('/kitchen')">🍳 后厨</button>
+            <button v-if="isAdmin" @click="router.push('/admin')">⚙️ 管理</button>
+          </nav>
+          <span class="chip" :class="wsConnected ? 'teal' : 'coral'"><i class="dot"></i>{{ wsConnected ? '实时同步' : '已断开' }}</span>
+          <span class="chip">{{ user?.username }}</span>
+          <el-button text size="small" @click="logout">退出</el-button>
         </div>
       </div>
 
-      <!-- 做餐模式：待确认 / 制作中订单 -->
-      <div v-if="currentMode === 'cook'" class="glass-card glass-section">
-        <h2 class="glass-section-title">📋 待确认订单</h2>
-        <div v-if="pendingOrders.length === 0" class="glass-empty">
-          暂无待确认订单，先让别人点几道菜吧
+      <!-- 待我认领 -->
+      <div v-if="toClaimCount" class="claim-banner glass glass-lip" @click="showClaim = true">
+        <span class="claim-icon">✋</span>
+        <div>
+          <strong>有 {{ toClaimCount }} 道菜等你认领</strong>
+          <p>点这里查看并确认</p>
         </div>
-        <div v-else class="glass-order-grid">
-          <div v-for="order in pendingOrders" :key="order.id" class="glass-order-card pending">
-            <div class="glass-order-head">
-              <span class="glass-order-id">#{{ order.id }}</span>
-              <span class="glass-chip warm">待确认</span>
-              <span class="glass-chip">{{ order.meal_type }} · {{ order.username || '家人' }}</span>
-              <span class="glass-order-time">{{ formatDate(order.created_at) }}</span>
+        <span class="claim-arrow">›</span>
+      </div>
+
+      <!-- 餐段 -->
+      <div class="panel glass glass-lip">
+        <h2 class="panel-title">选择餐段</h2>
+        <div class="segment">
+          <button v-for="m in meals" :key="m.value" :class="{ active: selectedMealType === m.value }" @click="selectMeal(m.value)">{{ m.icon }} {{ m.label }}</button>
+        </div>
+      </div>
+
+      <!-- 菜单 -->
+      <div class="panel glass glass-lip">
+        <div class="panel-head">
+          <h2 class="panel-title">{{ selectedMealType }}菜单 <span class="hint">点 + 加入，点菜品可编辑</span></h2>
+          <el-button size="small" type="primary" @click="openAdd">+ 新增菜品</el-button>
+        </div>
+        <div class="menu-grid">
+          <div v-for="menu in menus" :key="menu.id" class="dish" @click="openEdit(menu)">
+            <div class="dish-media"><img :src="menu.image_url || defaultImage" :alt="menu.name" /></div>
+            <div class="dish-body">
+              <h3 class="dish-name">{{ menu.name }}</h3>
+              <p class="dish-meta">{{ menu.category }} · {{ menu.description || '家的味道' }}</p>
             </div>
-            <div v-for="(item, index) in order.items" :key="index" class="glass-order-item">
-              <span>{{ item.name }}</span>
-              <span>× {{ item.quantity }}</span>
-            </div>
-            <div v-if="order.note" class="glass-order-note">备注：{{ order.note }}</div>
-            <div class="order-actions">
-              <el-button type="success" @click="updateOrderStatus(order.id, '预订')">
-                确认订单（开始制作）
-              </el-button>
-            </div>
+            <button class="dish-add" type="button" @click.stop="addToCart(menu)">+</button>
           </div>
-        </div>
-
-        <h2 v-if="makingOrders.length" class="glass-section-title making-title">🍳 制作中</h2>
-        <div v-if="makingOrders.length" class="glass-order-grid">
-          <div v-for="order in makingOrders" :key="order.id" class="glass-order-card making">
-            <div class="glass-order-head">
-              <span class="glass-order-id">#{{ order.id }}</span>
-              <span class="glass-chip teal">制作中</span>
-              <span class="glass-chip">{{ order.meal_type }} · {{ order.username || '家人' }}</span>
-              <span class="glass-order-time">{{ formatDate(order.created_at) }}</span>
-            </div>
-            <div v-for="(item, index) in order.items" :key="index" class="glass-order-item">
-              <span>{{ item.name }}</span>
-              <span>× {{ item.quantity }}</span>
-            </div>
-            <div v-if="order.note" class="glass-order-note">备注：{{ order.note }}</div>
-            <div class="order-actions">
-              <el-button type="success" @click="updateOrderStatus(order.id, '已完成')">
-                完成
-              </el-button>
-            </div>
-          </div>
+          <button class="dish dish-add-card" type="button" @click="openAdd">
+            <span class="plus">+</span><span>新增菜品</span>
+          </button>
         </div>
       </div>
 
-      <!-- 餐段选择 -->
-      <div class="glass-card glass-section">
-        <h2 class="glass-section-title">选择餐段</h2>
-        <el-radio-group v-model="selectedMealType" @change="loadMenus">
-          <el-radio-button label="早餐">🌅 早餐</el-radio-button>
-          <el-radio-button label="午餐">☀️ 午餐</el-radio-button>
-          <el-radio-button label="晚餐">🌙 晚餐</el-radio-button>
-          <el-radio-button label="夜宵">🌃 夜宵</el-radio-button>
-        </el-radio-group>
-      </div>
-
-      <!-- 菜单列表 -->
-      <div class="glass-card glass-section">
-        <h2 class="glass-section-title">{{ selectedMealType }}菜单</h2>
-        <div v-if="menus.length === 0" class="glass-empty">
-          这个餐段还没有菜品，让管理员去后台添加吧
-        </div>
-        <div v-else class="glass-menu-grid">
-          <div v-for="menu in menus" :key="menu.id" class="glass-menu-card">
-            <div class="glass-menu-media">
-              <img :src="menu.image_url || defaultImage" :alt="menu.name" />
+      <!-- 我的报餐 -->
+      <div class="panel glass glass-lip">
+        <h2 class="panel-title">我的报餐 <span class="hint">{{ myOrders.length }} 单</span></h2>
+        <div v-if="!myOrders.length" class="empty">还没有报过餐</div>
+        <div v-else class="my-order-list">
+          <div v-for="order in myOrders" :key="order.id" class="my-order">
+            <div class="my-order-head">
+              <span class="chip warm">{{ order.meal_type }}</span>
+              <span class="my-order-time">{{ formatDate(order.created_at) }}</span>
+              <span class="chip" :class="order.status === '已完成' ? 'teal' : ''">{{ order.status }}</span>
             </div>
-            <div class="glass-menu-body">
-              <h3 class="glass-menu-title">{{ menu.name }}</h3>
-              <p class="glass-menu-meta">{{ menu.category }} · {{ menu.description || '家的味道' }}</p>
+            <div v-for="(item, i) in order.items" :key="i" class="my-order-item">
+              <span>{{ item.name }} × {{ item.quantity }}</span>
+              <span class="zone-tag" :class="zoneClass(item.zone)">{{ item.zone }}</span>
+              <span class="assignee">{{ item.assignee_name || '全体' }}</span>
             </div>
-            <button class="glass-add" type="button" @click="addToCart(menu)">+</button>
           </div>
         </div>
       </div>
 
-      <!-- 购物车悬浮条 -->
-      <div v-if="cart.length > 0" class="glass-cart-bar">
+      <!-- 吸底购物车 -->
+      <div v-if="cart.length" class="cart-bar" @click="cartVisible = true">
         <div class="cart-summary">
-          <strong>已选 {{ cart.length }} 项</strong>
-          <span>{{ cart.map(i => `${i.name}×${i.quantity}`).join('、') }}</span>
+          <strong>已选 {{ cartCount }} 份 · {{ cart.length }} 道菜</strong>
+          <span>{{ cart.map(i => `${i.name}×${i.quantity}·${assigneeLabel(i)}`).join('，') }}</span>
         </div>
-        <div class="glass-actions">
-          <el-button @click="cartVisible = true">查看购物车</el-button>
-          <el-button type="primary" @click="submitOrder">提交预订</el-button>
-        </div>
+        <el-button type="primary" @click.stop="submitOrder">提交报餐</el-button>
       </div>
+    </div>
 
-      <!-- 购物车弹窗 -->
-      <el-drawer v-model="cartVisible" title="购物车" direction="rtl" size="380px">
-        <div v-if="cart.length === 0" class="glass-empty">购物车是空的</div>
-        <div v-else class="cart-list">
-          <div v-for="(item, index) in cart" :key="index" class="cart-item">
-            <span>{{ item.name }} × {{ item.quantity }}</span>
-            <el-button type="danger" circle size="small" @click="removeFromCart(index)">×</el-button>
+    <nav class="tabbar">
+      <button class="tab active"><span class="ic">🍽️</span>报餐</button>
+      <button class="tab" @click="router.push('/kitchen')"><span class="ic">🍳</span>后厨</button>
+      <button class="tab" v-if="isAdmin" @click="router.push('/admin')"><span class="ic">⚙️</span>管理</button>
+    </nav>
+
+    <!-- 购物车：每道菜指定用餐人 -->
+    <el-drawer v-model="cartVisible" title="报餐购物车" direction="rtl" size="min(420px, 100%)">
+      <div v-if="!cart.length" class="empty">购物车是空的</div>
+      <div v-else class="cart-list">
+        <div v-for="(item, i) in cart" :key="i" class="cart-line">
+          <div class="cart-line-top">
+            <div><strong>{{ item.name }}</strong> <span class="qty">× {{ item.quantity }}</span></div>
+            <div class="qty-ctrl">
+              <el-button size="small" circle @click="decCart(i)">−</el-button>
+              <el-button size="small" circle type="primary" @click="item.quantity++">+</el-button>
+            </div>
+          </div>
+          <div class="assignee-row">
+            <span>给谁吃</span>
+            <el-select v-model="item.assignee_id" size="small" style="flex: 1">
+              <el-option label="全体" :value="null" />
+              <el-option v-for="u in members" :key="u.id" :label="u.id === user.id ? `${u.username}（我）` : u.username" :value="u.id" />
+            </el-select>
           </div>
         </div>
-        <div class="cart-footer">
-          <el-input v-model="note" placeholder="备注（如：少辣、不要香菜等）" />
-          <el-button type="primary" :disabled="cart.length === 0" @click="submitOrder">
-            提交预订
-          </el-button>
+      </div>
+      <div class="cart-footer">
+        <el-input v-model="note" placeholder="备注（少辣、不要香菜等）" />
+        <el-button type="primary" class="login-submit" :disabled="!cart.length" @click="submitOrder">提交报餐</el-button>
+      </div>
+    </el-drawer>
+
+    <!-- 待我认领抽屉 -->
+    <el-drawer v-model="showClaim" title="待我认领的菜" direction="rtl" size="min(420px, 100%)">
+      <div v-if="!toClaimItems.length" class="empty">没有待认领的菜</div>
+      <div v-else class="claim-list">
+        <div v-for="entry in toClaimItems" :key="`${entry.order.id}-${entry.index}`" class="claim-card">
+          <div><strong>{{ entry.item.name }}</strong> × {{ entry.item.quantity }}</div>
+          <p>{{ entry.order.meal_type }} · {{ entry.order.username || '家人' }} 点的</p>
+          <el-button type="success" size="small" @click="claim(entry)">认领这道菜</el-button>
         </div>
-      </el-drawer>
-    </div>
+      </div>
+    </el-drawer>
+
+    <MenuEditDialog v-model="menuDialog" :initial-meal="selectedMealType" :edit-menu="editingMenu" @saved="loadMenus" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { menuApi, orderApi } from '../api'
+import { menuApi, orderApi, usersApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
+import MenuEditDialog from '../components/MenuEditDialog.vue'
 
 const router = useRouter()
 const { wsConnected, onMessage } = useWebSocket()
+const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
+const isAdmin = computed(() => !!user.value.is_admin)
 
 const menus = ref<any[]>([])
+const members = ref<any[]>([])
+const myOrders = ref<any[]>([])
+const toClaimOrders = ref<any[]>([])
 const cart = ref<any[]>([])
 const note = ref('')
 const cartVisible = ref(false)
+const showClaim = ref(false)
 const selectedMealType = ref('早餐')
-const pendingOrders = ref<any[]>([])
-const makingOrders = ref<any[]>([])
-const currentMode = ref<'order' | 'cook'>('order')
-const defaultImage = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"><rect fill="%23e0e0e0" width="200" height="150"/><text x="100" y="80" font-size="14" fill="%23999" text-anchor="middle">暂无图片</text></svg>'
+const menuDialog = ref(false)
+const editingMenu = ref<any>(null)
+const meals = [
+  { label: '早餐', value: '早餐', icon: '🌅' },
+  { label: '午餐', value: '午餐', icon: '☀️' },
+  { label: '晚餐', value: '晚餐', icon: '🌙' },
+  { label: '夜宵', value: '夜宵', icon: '🌃' },
+]
+const defaultImage = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"><rect fill="%23ece7dd" width="200" height="150"/><text x="100" y="80" font-size="15" fill="%23a89f8e" text-anchor="middle">家的味道</text></svg>'
 
-const loadMenus = async () => {
-  try {
-    menus.value = await menuApi.list(selectedMealType.value)
-  } catch (e) {
-    ElMessage.error('加载菜单失败')
+const cartCount = computed(() => cart.value.reduce((s, i) => s + i.quantity, 0))
+const toClaimItems = computed(() => {
+  const out: any[] = []
+  for (const order of toClaimOrders.value) {
+    order.items.forEach((item: any, index: number) => {
+      if (item.zone === '待认领' && item.assignee_id === user.value.id) {
+        out.push({ order, item, index })
+      }
+    })
   }
-}
+  return out
+})
+const toClaimCount = computed(() => toClaimItems.value.length)
 
-const loadCookOrders = async () => {
-  try {
-    const allOrders = await orderApi.listAll()
-    pendingOrders.value = allOrders.filter((o: any) => o.status === '待确认')
-    makingOrders.value = allOrders.filter((o: any) => o.status === '预订')
-  } catch (e) {
-    console.error('加载订单失败')
-  }
-}
+const loadMenus = async () => { try { menus.value = await menuApi.list(selectedMealType.value) } catch { ElMessage.error('加载菜单失败') } }
+const loadMine = async () => { try { myOrders.value = await orderApi.listMine() } catch { ElMessage.error('加载报餐记录失败') } }
+const loadToClaim = async () => { try { toClaimOrders.value = await orderApi.listToClaim() } catch { ElMessage.error('加载待认领失败') } }
+const selectMeal = (m: string) => { selectedMealType.value = m; loadMenus() }
+
+const openAdd = () => { editingMenu.value = null; menuDialog.value = true }
+const openEdit = (menu: any) => { editingMenu.value = menu; menuDialog.value = true }
 
 const addToCart = (menu: any) => {
-  const existing = cart.value.find(item => item.menu_id === menu.id)
-  if (existing) {
-    existing.quantity++
-  } else {
-    cart.value.push({
-      menu_id: menu.id,
-      name: menu.name,
-      quantity: 1,
-    })
-  }
-  cartVisible.value = true
+  const existing = cart.value.find(i => i.menu_id === menu.id && i.assignee_id === user.value.id)
+  if (existing) existing.quantity++
+  else cart.value.push({ menu_id: menu.id, name: menu.name, quantity: 1, assignee_id: user.value.id })
   ElMessage.success(`已加入：${menu.name}`)
 }
-
-const removeFromCart = (index: number) => {
-  cart.value.splice(index, 1)
+const decCart = (i: number) => { if (cart.value[i].quantity > 1) cart.value[i].quantity--; else cart.value.splice(i, 1) }
+const assigneeLabel = (item: any) => {
+  if (item.assignee_id === null) return '全体'
+  const m = members.value.find(u => u.id === item.assignee_id)
+  return m?.username || '指定'
 }
-
 const submitOrder = async () => {
-  if (cart.value.length === 0) return
+  if (!cart.value.length) return
   try {
-    await orderApi.create({
-      items: cart.value,
-      note: note.value,
-      meal_type: selectedMealType.value,
-    })
-    ElMessage.success('预订已提交，等待确认')
-    cart.value = []
-    note.value = ''
-    cartVisible.value = false
-  } catch (e) {
-    ElMessage.error('下单失败')
-  }
+    await orderApi.create({ items: cart.value, note: note.value, meal_type: selectedMealType.value })
+    ElMessage.success('报餐已提交')
+    cart.value = []; note.value = ''; cartVisible.value = false
+    loadMine()
+  } catch { ElMessage.error('提交失败') }
 }
-
-const updateOrderStatus = async (orderId: number, status: string) => {
+const claim = async (entry: any) => {
   try {
-    await orderApi.updateStatus(orderId, status)
-    ElMessage.success(status === '已完成' ? '订单已完成' : '订单已确认，开始制作')
-    loadCookOrders()
-  } catch (e) {
-    ElMessage.error('更新失败')
-  }
+    await orderApi.updateItemZone(entry.order.id, entry.index, '待掌勺')
+    ElMessage.success('已认领，进入待掌勺')
+    loadToClaim(); loadMine()
+    if (!toClaimItems.value.length) showClaim.value = false
+  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '认领失败') }
 }
+const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : ''
+const formatDate = (d: string) => new Date(d).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); router.replace('/login') }
 
-const toggleMode = () => {
-  currentMode.value = currentMode.value === 'cook' ? 'order' : 'cook'
-  if (currentMode.value === 'cook') {
-    loadCookOrders()
-  }
-}
-
-const formatDate = (date: string) => {
-  return new Date(date).toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
-
-const logout = () => {
-  localStorage.removeItem('token')
-  localStorage.removeItem('user')
-  router.push('/login')
-}
-
-// 监听 WebSocket 消息
 let removeCallback: (() => void) | null = null
 let refreshTimer: ReturnType<typeof setInterval> | null = null
-onMounted(() => {
-  currentMode.value = 'order'
-  loadMenus()
-
-  // 注册 WebSocket 消息回调
+onMounted(async () => {
+  loadMenus(); loadMine(); loadToClaim()
+  try { members.value = await usersApi.listSimple() } catch { /* 忽略 */ }
   removeCallback = onMessage((data) => {
-    if (data.type === 'order_created' || data.type === 'order_status_changed') {
-      // 做餐模式下自动刷新待确认订单
-      if (currentMode.value === 'cook') {
-        loadCookOrders()
-      }
-
-      // 显示通知
-      if (data.type === 'order_created') {
-        showNotification(
-          '新订单',
-          `订单 #${data.data?.order?.id} 已提交，等待确认`,
-          'warning'
-        )
-      } else if (data.type === 'order_status_changed') {
-        showNotification(
-          '订单更新',
-          `订单 #${data.data?.order?.id} 状态已更新`,
-          'success'
-        )
-      }
+    if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed') {
+      loadMine(); loadToClaim()
+      if (data.type === 'order_created') showNotification('新报餐', `订单 #${data.data?.order?.id} 已提交`, 'warning')
     }
   })
+  refreshTimer = setInterval(() => { loadMine(); loadToClaim() }, 30000)
 })
-
 onUnmounted(() => {
-  if (removeCallback) {
-    removeCallback()
-  }
-  if (refreshTimer) {
-    clearInterval(refreshTimer)
-  }
+  if (removeCallback) removeCallback()
+  if (refreshTimer) clearInterval(refreshTimer)
 })
-
-// 定期刷新做餐订单（每 30 秒兜底）
-refreshTimer = setInterval(() => {
-  if (currentMode.value === 'cook') {
-    loadCookOrders()
-  }
-}, 30000)
 </script>
 
 <style scoped>
-.pulse-dot {
-  display: inline-block;
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-.making-title { margin-top: 26px; }
-
-.glass-order-card.pending { border-color: rgba(232, 163, 61, 0.45); }
-.glass-order-card.making { border-color: rgba(55, 168, 155, 0.45); }
-
-.order-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
-}
-
-.cart-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.cart-summary strong { font-size: 14px; }
-
-.cart-summary span {
-  font-size: 12px;
-  color: var(--glass-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 58vw;
-}
-
-.cart-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid rgba(120, 135, 160, 0.14);
-}
-
-.cart-footer {
-  position: sticky;
-  bottom: 0;
-  margin-top: 20px;
-  padding: 16px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  background: rgba(248, 249, 253, 0.92);
-  backdrop-filter: blur(14px);
-}
+.desktop-nav { display: flex; gap: 4px; margin-right: 6px; }
+.desktop-nav button { border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.66); color: var(--ink-soft); padding: 8px 12px; border-radius: 12px; font: inherit; font-size: 12px; cursor: pointer; }
+.desktop-nav button.active { color: var(--warm-deep); background: rgba(255,226,176,0.72); font-weight: 600; }
+@media (max-width: 720px) { .desktop-nav { display: none; } }
+.claim-banner { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 18px; cursor: pointer; border-color: rgba(242,163,60,0.5); }
+.claim-icon { font-size: 24px; }
+.claim-banner strong { font-size: 14px; color: var(--warm-deep); }
+.claim-banner p { margin: 3px 0 0; font-size: 12px; color: var(--ink-soft); }
+.claim-arrow { margin-left: auto; font-size: 24px; color: var(--ink-faint); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.panel-head .panel-title { margin-bottom: 0; }
+.dish { cursor: pointer; }
+.dish-add-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 188px; color: var(--ink-soft); font-size: 13px; border: 1px dashed rgba(242,163,60,0.6); background: rgba(255,255,255,0.4); }
+.dish-add-card .plus { font-size: 34px; color: var(--warm-deep); line-height: 1; }
+.my-order-list { display: grid; gap: 12px; }
+.my-order { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,0.42); border: 1px solid rgba(255,255,255,0.7); }
+.my-order-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.my-order-time { font-size: 12px; color: var(--ink-faint); }
+.my-order-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+.my-order-item .assignee { margin-left: auto; font-size: 12px; color: var(--ink-faint); }
+.zone-tag { padding: 3px 9px; border-radius: 999px; font-size: 11px; background: rgba(255,255,255,0.7); }
+.zone-tag.warm { color: #9a6412; background: rgba(255,226,176,0.8); }
+.zone-tag.teal { color: #176e66; background: rgba(190,240,232,0.8); }
+.zone-tag.coral { color: #a23f46; background: rgba(255,214,216,0.8); }
+.cart-line { padding: 12px 0; border-bottom: 1px solid rgba(120,135,160,0.14); }
+.cart-line-top { display: flex; justify-content: space-between; align-items: center; }
+.qty { color: var(--warm-deep); }
+.qty-ctrl { display: flex; gap: 6px; }
+.assignee-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
+.cart-footer { position: sticky; bottom: 0; margin-top: 18px; padding: 14px 0; display: flex; flex-direction: column; gap: 10px; background: rgba(246,248,252,0.92); backdrop-filter: blur(14px); }
+.claim-list { display: grid; gap: 12px; }
+.claim-card { padding: 14px; border-radius: 14px; background: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.8); }
+.claim-card p { margin: 6px 0 12px; font-size: 12px; color: var(--ink-soft); }
 </style>

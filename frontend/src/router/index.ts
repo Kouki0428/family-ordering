@@ -3,6 +3,7 @@ import Order from '../views/Order.vue'
 import Admin from '../views/Admin.vue'
 import Kitchen from '../views/Kitchen.vue'
 import Login from '../views/Login.vue'
+import { authApi } from '../api'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -16,25 +17,61 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to, _from, next) => {
+function currentUser(): any {
+  try {
+    return JSON.parse(localStorage.getItem('user') || '{}')
+  } catch {
+    return {}
+  }
+}
+
+// 启动时静默校验一次 token 并续期，避免每次打开都要重新登录
+let bootstrapped = false
+let bootstrapPromise: Promise<void> | null = null
+function bootstrap(): Promise<void> {
+  if (bootstrapped) return Promise.resolve()
+  if (bootstrapPromise) return bootstrapPromise
+  bootstrapped = true
+  bootstrapPromise = (async () => {
+    const token = localStorage.getItem('token')
+    if (!token) return
+    try {
+      const user = await authApi.me()
+      localStorage.setItem('user', JSON.stringify(user))
+      const refreshed = await authApi.refresh()
+      localStorage.setItem('token', refreshed.access_token)
+    } catch {
+      // token 无效或已过期，清理后进入登录页
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+    }
+  })()
+  return bootstrapPromise
+}
+
+router.beforeEach(async (to, _from, next) => {
+  await bootstrap()
   const token = localStorage.getItem('token')
+  const user = currentUser()
+
+  if (to.path === '/') {
+    next(token ? (user.is_admin ? '/admin' : '/order') : '/login')
+    return
+  }
+
+  if (to.path === '/login' && token) {
+    next(user.is_admin ? '/admin' : '/order')
+    return
+  }
 
   if (to.meta.requiresAuth && !token) {
     next('/login')
     return
   }
 
-  if (to.meta.adminOnly) {
-    let isAdmin = false
-    try {
-      isAdmin = !!JSON.parse(localStorage.getItem('user') || '{}').is_admin
-    } catch {
-      isAdmin = false
-    }
-    if (!isAdmin) {
-      next('/order')
-      return
-    }
+  if (to.meta.adminOnly && !user.is_admin) {
+    next('/order')
+    return
   }
 
   next()

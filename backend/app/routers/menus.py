@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
-from app.auth import get_current_admin
+from app.auth import get_current_user
 from app.database import get_db
 from app.models import Menu, User
 
@@ -73,9 +73,9 @@ def get_menu(menu_id: int, db: Session = Depends(get_db)):
 def create_menu(
     menu: MenuCreate,
     db: Session = Depends(get_db),
-    _admin: User = Depends(get_current_admin),
+    _user: User = Depends(get_current_user),
 ):
-    """创建新菜单（管理员）"""
+    """创建新菜单（所有登录用户均可）"""
     name = menu.name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="菜品名称不能为空")
@@ -99,9 +99,9 @@ def update_menu(
     menu_id: int,
     menu: MenuUpdate,
     db: Session = Depends(get_db),
-    _admin: User = Depends(get_current_admin),
+    _user: User = Depends(get_current_user),
 ):
-    """更新菜单（管理员）"""
+    """更新菜单（所有登录用户均可）"""
     db_menu = db.query(Menu).filter(Menu.id == menu_id).first()
     if not db_menu:
         raise HTTPException(status_code=404, detail="菜单不存在")
@@ -124,9 +124,9 @@ def update_menu(
 def delete_menu(
     menu_id: int,
     db: Session = Depends(get_db),
-    _admin: User = Depends(get_current_admin),
+    _user: User = Depends(get_current_user),
 ):
-    """删除菜单（管理员）"""
+    """删除菜单（所有登录用户均可）"""
     db_menu = db.query(Menu).filter(Menu.id == menu_id).first()
     if not db_menu:
         raise HTTPException(status_code=404, detail="菜单不存在")

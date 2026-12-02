@@ -1,9 +1,10 @@
-"""订单管理 API"""
+"""订单管理 API：菜品级四区流转（待认领 / 待掌勺 / 制作中 / 已完成）"""
 from datetime import datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 from pydantic import BaseModel
 
 from app.auth import get_current_user
@@ -14,14 +15,20 @@ from app.websocket import manager
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 MEAL_TYPES = ("早餐", "午餐", "晚餐", "夜宵")
-VALID_STATUSES = ("待确认", "预订", "已完成")
-ACTIVE_STATUSES = ("待确认", "预订")
+ZONE_CLAIM = "待认领"
+ZONE_COOK = "待掌勺"
+ZONE_MAKING = "制作中"
+ZONE_DONE = "已完成"
+ZONES = (ZONE_CLAIM, ZONE_COOK, ZONE_MAKING, ZONE_DONE)
+ACTIVE_ZONES = (ZONE_CLAIM, ZONE_COOK, ZONE_MAKING)
+VALID_STATUSES = ("待确认", "预订", "已完成", ZONE_CLAIM, ZONE_COOK, ZONE_MAKING, ZONE_DONE)
 
 
 class OrderItem(BaseModel):
     menu_id: int
     name: str
     quantity: int = 1
+    assignee_id: Optional[int] = None  # None = 全体
 
 
 class OrderCreate(BaseModel):
@@ -32,6 +39,10 @@ class OrderCreate(BaseModel):
 
 class OrderStatusUpdate(BaseModel):
     status: str
+
+
+class ItemZoneUpdate(BaseModel):
+    zone: str
 
 
 class OrderOut(BaseModel):
@@ -48,79 +59,143 @@ class OrderOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+def _item_zone(assignee_id: Optional[int], orderer_id: Optional[int]) -> str:
+    """全体、或点菜人本人是用餐人 -> 直接待掌勺；指定他人 -> 待认领"""
+    if assignee_id is None or assignee_id == orderer_id:
+        return ZONE_COOK
+    return ZONE_CLAIM
+
+
+def _derive_status(items: List[dict]) -> str:
+    zones = {i.get("zone", ZONE_COOK) for i in items}
+    if not zones or all(z == ZONE_DONE for z in zones):
+        return ZONE_DONE
+    if ZONE_CLAIM in zones:
+        return ZONE_CLAIM
+    if ZONE_COOK in zones:
+        return ZONE_COOK
+    return ZONE_MAKING
+
+
+def _normalize_items(order: Order) -> List[dict]:
+    """兼容迁移未完成的历史数据"""
+    legacy_map = {"待确认": ZONE_COOK, "预订": ZONE_MAKING, "已完成": ZONE_DONE}
+    default = legacy_map.get(order.status, ZONE_COOK)
+    result = []
+    for item in order.items or []:
+        if "zone" not in item:
+            item = {
+                **item,
+                "assignee_id": None,
+                "assignee_name": None,
+                "zone": default,
+                "claimed_by": None,
+            }
+        result.append(item)
+    return result
+
+
 def _serialize_order(order: Order, username: Optional[str] = None) -> dict:
+    items = _normalize_items(order)
     return {
         "id": order.id,
         "user_id": order.user_id,
         "username": username,
-        "status": order.status,
+        "status": _derive_status(items),
         "meal_type": order.meal_type or "早餐",
-        "items": order.items or [],
+        "items": items,
         "note": order.note or "",
         "created_at": order.created_at,
         "updated_at": order.updated_at,
     }
 
 
-def _username_of(db: Session, order: Order) -> Optional[str]:
-    if not order.user_id:
+def _username_of(db: Session, user_id: Optional[int]) -> Optional[str]:
+    if not user_id:
         return None
-    user = db.query(User).filter(User.id == order.user_id).first()
+    user = db.query(User).filter(User.id == user_id).first()
     return user.username if user else None
 
 
-async def broadcast_order_created(order: Order, username: Optional[str] = None):
-    """广播新订单创建消息"""
-    await manager.broadcast(
+def _order_username(db: Session, order: Order) -> Optional[str]:
+    return _username_of(db, order.user_id)
+
+
+def _broadcast_order(order: Order, db: Session, event_type: str = "order_status_changed"):
+    username = _order_username(db, order)
+    return manager.broadcast(
         {
-            "type": "order_created",
-            "data": {"order": _broadcast_order(order, username)},
+            "type": event_type,
+            "data": {
+                "order": {
+                    "id": order.id,
+                    "status": _derive_status(_normalize_items(order)),
+                    "meal_type": order.meal_type or "早餐",
+                    "items": _normalize_items(order),
+                    "note": order.note or "",
+                    "username": username,
+                    "created_at": order.created_at.isoformat() if order.created_at else None,
+                    "updated_at": order.updated_at.isoformat() if order.updated_at else None,
+                }
+            },
         }
     )
 
 
-async def broadcast_order_status_changed(order: Order, username: Optional[str] = None):
-    """广播订单状态变更消息"""
-    await manager.broadcast(
-        {
-            "type": "order_status_changed",
-            "data": {"order": _broadcast_order(order, username)},
-        }
-    )
-
-
-def _broadcast_order(order: Order, username: Optional[str] = None) -> dict:
-    return {
-        "id": order.id,
-        "status": order.status,
-        "meal_type": order.meal_type or "早餐",
-        "items": order.items or [],
-        "note": order.note or "",
-        "username": username,
-        "created_at": order.created_at.isoformat() if order.created_at else None,
-        "updated_at": order.updated_at.isoformat() if order.updated_at else None,
-    }
+async def broadcast_order_created(order: Order, db: Session):
+    await _broadcast_order(order, db, "order_created")
 
 
 @router.get("/active", response_model=List[OrderOut])
 def list_active_orders(db: Session = Depends(get_db)):
-    """后厨大屏用：只返回未完成的订单，无需登录（内网只读）"""
-    orders = (
-        db.query(Order)
-        .filter(Order.status.in_(ACTIVE_STATUSES))
-        .order_by(Order.created_at.asc())
-        .all()
-    )
-    return [_serialize_order(order, _username_of(db, order)) for order in orders]
+    """后厨看板：返回所有含未完成菜品的订单（内网只读）"""
+    orders = db.query(Order).order_by(Order.created_at.asc()).all()
+    result = []
+    for order in orders:
+        items = _normalize_items(order)
+        if any(i.get("zone") in ACTIVE_ZONES for i in items):
+            result.append(_serialize_order(order, _order_username(db, order)))
+    return result
 
 
 @router.get("/all", response_model=List[OrderOut])
 def list_all_orders(
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
 ):
-    """获取所有订单（登录用户可见）"""
+    """所有订单（登录用户可见）"""
     orders = db.query(Order).order_by(Order.created_at.desc()).all()
-    return [_serialize_order(order, _username_of(db, order)) for order in orders]
+    return [_serialize_order(order, _order_username(db, order)) for order in orders]
+
+
+@router.get("/mine", response_model=List[OrderOut])
+def list_my_orders(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+):
+    """我下的单"""
+    orders = (
+        db.query(Order)
+        .filter(Order.user_id == current_user.id)
+        .order_by(Order.created_at.desc())
+        .all()
+    )
+    return [_serialize_order(order, current_user.username) for order in orders]
+
+
+@router.get("/to-claim", response_model=List[OrderOut])
+def list_to_claim(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+):
+    """待我认领的菜品所在订单"""
+    orders = db.query(Order).order_by(Order.created_at.asc()).all()
+    result = []
+    for order in orders:
+        items = _normalize_items(order)
+        if any(
+            i.get("zone") == ZONE_CLAIM and i.get("assignee_id") == current_user.id
+            for i in items
+        ):
+            result.append(_serialize_order(order, _order_username(db, order)))
+    return result
 
 
 @router.get("/{order_id}", response_model=OrderOut)
@@ -129,11 +204,10 @@ def get_order(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """获取订单详情"""
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
-    return _serialize_order(order, _username_of(db, order))
+    return _serialize_order(order, _order_username(db, order))
 
 
 @router.post("/", response_model=OrderOut)
@@ -142,7 +216,6 @@ async def create_order(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """创建新订单"""
     if not order.items:
         raise HTTPException(status_code=400, detail="购物车为空")
     if order.meal_type not in MEAL_TYPES:
@@ -155,17 +228,27 @@ async def create_order(
         menu = db.query(Menu).filter(Menu.id == item.menu_id).first()
         if not menu:
             raise HTTPException(status_code=400, detail=f"菜品 {item.menu_id} 不存在")
+        assignee_name = None
+        if item.assignee_id is not None:
+            assignee = db.query(User).filter(User.id == item.assignee_id).first()
+            if not assignee:
+                raise HTTPException(status_code=400, detail=f"用餐人 {item.assignee_id} 不存在")
+            assignee_name = assignee.username
         items_data.append(
             {
                 "menu_id": item.menu_id,
                 "name": item.name.strip() or menu.name,
                 "quantity": item.quantity,
+                "assignee_id": item.assignee_id,
+                "assignee_name": assignee_name,
+                "zone": _item_zone(item.assignee_id, current_user.id),
+                "claimed_by": None,
             }
         )
 
     db_order = Order(
         user_id=current_user.id,
-        status="待确认",
+        status=ZONE_COOK,
         meal_type=order.meal_type,
         items=items_data,
         note=order.note or "",
@@ -174,8 +257,56 @@ async def create_order(
     db.commit()
     db.refresh(db_order)
 
-    await broadcast_order_created(db_order, current_user.username)
+    await broadcast_order_created(db_order, db)
     return _serialize_order(db_order, current_user.username)
+
+
+def _can_transition(item: dict, new_zone: str, user: User) -> bool:
+    old = item.get("zone", ZONE_COOK)
+    if new_zone == ZONE_COOK and old == ZONE_CLAIM:
+        # 认领：只能由被指定的人或管理员操作
+        return item.get("assignee_id") in (None, user.id) or user.is_admin
+    if new_zone == ZONE_MAKING and old == ZONE_COOK:
+        return True
+    if new_zone == ZONE_DONE and old == ZONE_MAKING:
+        return True
+    return False
+
+
+@router.put("/{order_id}/items/{item_index}", response_model=OrderOut)
+async def update_item_zone(
+    order_id: int,
+    item_index: int,
+    update: ItemZoneUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """菜品区流转：待认领->待掌勺->制作中->已完成"""
+    if update.zone not in ZONES:
+        raise HTTPException(status_code=400, detail=f"无效区，可选：{ZONES}")
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    items = _normalize_items(order)
+    if item_index < 0 or item_index >= len(items):
+        raise HTTPException(status_code=404, detail="菜品不存在")
+
+    item = items[item_index]
+    if not _can_transition(item, update.zone, current_user):
+        raise HTTPException(status_code=403, detail="当前状态不能这样流转，或你没有权限")
+
+    old_zone = item.get("zone")
+    item["zone"] = update.zone
+    if update.zone == ZONE_COOK and old_zone == ZONE_CLAIM:
+        item["claimed_by"] = current_user.id
+    order.items = items
+    order.status = _derive_status(items)
+    flag_modified(order, "items")
+    db.commit()
+    db.refresh(order)
+
+    await _broadcast_order(order, db, "item_zone_changed")
+    return _serialize_order(order, _order_username(db, order))
 
 
 @router.put("/{order_id}/status", response_model=OrderOut)
@@ -185,18 +316,28 @@ async def update_order_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """更新订单状态（待确认 -> 预订 -> 已完成，可退回）"""
-    if update.status not in VALID_STATUSES:
+    """兼容旧接口：整单状态映射到所有菜品"""
+    legacy_map = {
+        "待确认": ZONE_COOK,
+        "预订": ZONE_MAKING,
+        "已完成": ZONE_DONE,
+    }
+    target = legacy_map.get(update.status, update.status)
+    if target not in ZONES:
         raise HTTPException(status_code=400, detail=f"无效状态，可选：{VALID_STATUSES}")
 
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
-
-    order.status = update.status
+    items = _normalize_items(order)
+    for item in items:
+        if item.get("zone") != ZONE_DONE:
+            item["zone"] = target
+    order.items = items
+    order.status = _derive_status(items)
+    flag_modified(order, "items")
     db.commit()
     db.refresh(order)
 
-    username = _username_of(db, order)
-    await broadcast_order_status_changed(order, username)
-    return _serialize_order(order, username)
+    await _broadcast_order(order, db)
+    return _serialize_order(order, _order_username(db, order))

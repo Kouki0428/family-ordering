@@ -1,0 +1,105 @@
+<template>
+  <el-dialog v-model="visible" :title="editing ? '编辑菜品' : '新增菜品'" width="min(440px, 100%)">
+    <el-form :model="form" label-width="76px">
+      <el-form-item label="菜品名称">
+        <el-input v-model="form.name" placeholder="给这道菜起个名字" />
+      </el-form-item>
+      <el-form-item label="分类">
+        <el-select v-model="form.category" style="width: 100%">
+          <el-option v-for="c in categories" :key="c" :label="c" :value="c" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="餐段">
+        <el-select v-model="form.meal_type" style="width: 100%">
+          <el-option v-for="m in meals" :key="m.value" :label="m.icon + ' ' + m.label" :value="m.value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="描述">
+        <el-input v-model="form.description" type="textarea" :rows="2" placeholder="可填口味、食材等" />
+      </el-form-item>
+      <el-form-item label="图片URL">
+        <el-input v-model="form.image_url" placeholder="留空则显示默认图" />
+      </el-form-item>
+      <el-form-item label="是否可售">
+        <el-switch v-model="form.is_available" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button v-if="editing" type="danger" @click="remove">删除</el-button>
+      <el-button @click="visible = false">取消</el-button>
+      <el-button type="primary" @click="save">保存</el-button>
+    </template>
+  </el-dialog>
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { menuApi } from '../api'
+
+const props = defineProps<{ modelValue: boolean; initialMeal?: string; editMenu?: any }>()
+const emit = defineEmits<{
+  (e: 'update:modelValue', v: boolean): void
+  (e: 'saved'): void
+}>()
+
+const visible = computed({
+  get: () => props.modelValue,
+  set: (v) => emit('update:modelValue', v),
+})
+const editing = computed(() => !!props.editMenu)
+const meals = [
+  { label: '早餐', value: '早餐', icon: '🌅' },
+  { label: '午餐', value: '午餐', icon: '☀️' },
+  { label: '晚餐', value: '晚餐', icon: '🌙' },
+  { label: '夜宵', value: '夜宵', icon: '🌃' },
+]
+const categories = ['热菜', '凉菜', '汤品', '主食', '饮品', '其他']
+
+const emptyForm = () => ({
+  name: '',
+  category: '热菜',
+  meal_type: props.initialMeal || '早餐',
+  description: '',
+  image_url: '',
+  is_available: true,
+})
+const form = ref<any>(emptyForm())
+
+// 每次打开时同步表单
+import { watch } from 'vue'
+watch(() => props.modelValue, (open) => {
+  if (!open) return
+  form.value = props.editMenu
+    ? { ...props.editMenu, is_available: !!props.editMenu.is_available }
+    : emptyForm()
+})
+
+const save = async () => {
+  if (!form.value.name?.trim()) {
+    ElMessage.warning('请输入菜品名称')
+    return
+  }
+  try {
+    if (editing.value) await menuApi.update(props.editMenu.id, form.value)
+    else await menuApi.create(form.value)
+    ElMessage.success(editing.value ? '已保存' : '已添加菜品')
+    visible.value = false
+    emit('saved')
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.detail || '保存失败')
+  }
+}
+
+const remove = async () => {
+  await ElMessageBox.confirm('确定删除这道菜？', '提示')
+  try {
+    await menuApi.delete(props.editMenu.id)
+    ElMessage.success('已删除')
+    visible.value = false
+    emit('saved')
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.detail || '删除失败')
+  }
+}
+</script>

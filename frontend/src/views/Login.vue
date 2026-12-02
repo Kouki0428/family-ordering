@@ -1,78 +1,33 @@
 <template>
-  <div class="glass-page glass-hero">
-    <div class="glass-card glass-login-card">
+  <div class="login-hero">
+    <div class="glass glass-lip login-card">
       <div class="login-mark">🍽️</div>
-      <h1 class="glass-title">家庭点餐系统</h1>
-      <p class="glass-subtitle">今天想吃点什么？先登录吧</p>
+      <h1 class="glass-title">家庭点餐</h1>
+      <p class="glass-subtitle">登录后在手机上给家人点菜</p>
 
       <el-tabs v-model="activeTab" class="login-tabs">
         <el-tab-pane label="登录" name="login">
-          <el-form @submit.prevent="handleLogin">
-            <el-form-item class="glass-form-row">
-              <el-input
-                v-model="loginForm.username"
-                placeholder="用户名"
-                prefix-icon="User"
-                size="large"
-              />
-            </el-form-item>
-            <el-form-item class="glass-form-row">
-              <el-input
-                v-model="loginForm.password"
-                placeholder="密码"
-                type="password"
-                prefix-icon="Lock"
-                size="large"
-                show-password
-              />
-            </el-form-item>
-            <el-button
-              type="primary"
-              size="large"
-              class="login-submit"
-              :loading="loading"
-              @click="handleLogin"
-            >
-              登录
-            </el-button>
+          <el-form class="form-row">
+            <el-input v-model="loginForm.username" placeholder="用户名" prefix-icon="User" size="large" />
           </el-form>
+          <el-form class="form-row">
+            <el-input v-model="loginForm.password" placeholder="密码" type="password" prefix-icon="Lock" size="large" show-password @keyup.enter="handleLogin" />
+          </el-form>
+          <div class="remember-row">
+            <el-checkbox v-model="loginForm.remember">记住登录，下次自动进入</el-checkbox>
+          </div>
+          <el-button type="primary" size="large" class="login-submit" :loading="loading" @click="handleLogin">登录</el-button>
         </el-tab-pane>
 
         <el-tab-pane label="注册" name="register">
-          <el-form @submit.prevent="handleRegister">
-            <el-form-item class="glass-form-row">
-              <el-input
-                v-model="registerForm.username"
-                placeholder="用户名"
-                prefix-icon="User"
-                size="large"
-              />
-            </el-form-item>
-            <el-form-item class="glass-form-row">
-              <el-input
-                v-model="registerForm.password"
-                placeholder="密码"
-                type="password"
-                prefix-icon="Lock"
-                size="large"
-                show-password
-              />
-            </el-form-item>
-            <el-form-item class="glass-form-row">
-              <el-checkbox v-model="registerForm.is_admin">
-                设为管理员（首次注册建议勾选）
-              </el-checkbox>
-            </el-form-item>
-            <el-button
-              type="primary"
-              size="large"
-              class="login-submit"
-              :loading="loading"
-              @click="handleRegister"
-            >
-              注册
-            </el-button>
+          <el-form class="form-row">
+            <el-input v-model="registerForm.username" placeholder="用户名" prefix-icon="User" size="large" />
           </el-form>
+          <el-form class="form-row">
+            <el-input v-model="registerForm.password" placeholder="密码（至少 4 位）" type="password" prefix-icon="Lock" size="large" show-password />
+          </el-form>
+          <div class="reg-tip">第一位注册的人自动成为管理员，之后可在后台给家人开通管理员权限。</div>
+          <el-button type="primary" size="large" class="login-submit" :loading="loading" @click="handleRegister">注册</el-button>
         </el-tab-pane>
       </el-tabs>
     </div>
@@ -89,39 +44,26 @@ const router = useRouter()
 const activeTab = ref('login')
 const loading = ref(false)
 
-const loginForm = ref({
-  username: '',
-  password: '',
-})
-
-const registerForm = ref({
-  username: '',
-  password: '',
-  is_admin: false,
-})
+const loginForm = ref({ username: '', password: '', remember: true })
+const registerForm = ref({ username: '', password: '' })
 
 const handleLogin = async () => {
   if (!loginForm.value.username || !loginForm.value.password) {
     ElMessage.warning('请输入用户名和密码')
     return
   }
-
   loading.value = true
   try {
-    const token = await authApi.login(loginForm.value.username, loginForm.value.password)
+    const token = await authApi.login(
+      loginForm.value.username,
+      loginForm.value.password,
+      loginForm.value.remember,
+    )
     localStorage.setItem('token', token.access_token)
-    ElMessage.success('登录成功')
-
-    // 获取用户信息
     const user = await authApi.me()
     localStorage.setItem('user', JSON.stringify(user))
-
-    // 根据用户角色跳转
-    if (user.is_admin) {
-      router.push('/admin')
-    } else {
-      router.push('/order')
-    }
+    ElMessage.success('欢迎回来')
+    router.replace(user.is_admin ? '/admin' : '/order')
   } catch (e: any) {
     ElMessage.error(e.response?.data?.detail || '登录失败')
   } finally {
@@ -134,18 +76,19 @@ const handleRegister = async () => {
     ElMessage.warning('请输入用户名和密码')
     return
   }
-
   if (registerForm.value.password.length < 4) {
     ElMessage.warning('密码至少 4 位')
     return
   }
-
   loading.value = true
   try {
     await authApi.register(registerForm.value)
-    ElMessage.success('注册成功，请登录')
-    activeTab.value = 'login'
-    loginForm.value.username = registerForm.value.username
+    ElMessage.success('注册成功，已自动登录')
+    const token = await authApi.login(registerForm.value.username, registerForm.value.password, true)
+    localStorage.setItem('token', token.access_token)
+    const user = await authApi.me()
+    localStorage.setItem('user', JSON.stringify(user))
+    router.replace(user.is_admin ? '/admin' : '/order')
   } catch (e: any) {
     ElMessage.error(e.response?.data?.detail || '注册失败')
   } finally {
@@ -155,25 +98,16 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
-.login-mark {
-  width: 58px;
-  height: 58px;
-  margin: 0 auto 12px;
-  border-radius: 20px;
-  display: grid;
-  place-items: center;
-  font-size: 26px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 12px 28px rgba(232, 163, 61, 0.22);
-}
-
-.login-tabs :deep(.el-tabs__header) {
-  margin-bottom: 20px;
-}
-
-.login-submit {
-  width: 100%;
-  margin-top: 4px;
+.login-tabs :deep(.el-tabs__header) { margin-bottom: 18px; }
+.remember-row { margin: -2px 0 16px; font-size: 13px; }
+.reg-tip {
+  margin: -2px 0 16px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  background: rgba(255, 226, 176, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 12px;
 }
 </style>

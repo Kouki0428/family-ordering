@@ -32,15 +32,17 @@ api.interceptors.response.use(
 // 认证相关
 export const authApi = {
   register: (data: any) => api.post('/api/auth/register', data).then(r => r.data),
-  login: (username: string, password: string) => {
+  login: (username: string, password: string, remember = false) => {
     const form = new URLSearchParams()
     form.append('username', username)
     form.append('password', password)
     return api.post('/api/auth/login', form, {
+      params: { remember },
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
     }).then(r => r.data)
   },
   me: () => api.get('/api/auth/me').then(r => r.data),
+  refresh: () => api.post('/api/auth/refresh').then(r => r.data),
 }
 
 // 菜单相关
@@ -62,14 +64,19 @@ export const menuApi = {
 export const orderApi = {
   listAll: () => api.get('/api/orders/all').then(r => r.data),
   listActive: () => api.get('/api/orders/active').then(r => r.data),
+  listMine: () => api.get('/api/orders/mine').then(r => r.data),
+  listToClaim: () => api.get('/api/orders/to-claim').then(r => r.data),
   get: (id: number) => api.get(`/api/orders/${id}`).then(r => r.data),
   create: (data: any) => api.post('/api/orders/', data).then(r => r.data),
+  updateItemZone: (orderId: number, itemIndex: number, zone: string) =>
+    api.put(`/api/orders/${orderId}/items/${itemIndex}`, { zone }).then(r => r.data),
   updateStatus: (id: number, status: string) =>
     api.put(`/api/orders/${id}/status`, { status }).then(r => r.data),
 }
 
-// 用户管理相关（管理员专用）
+// 用户管理相关
 export const usersApi = {
+  listSimple: () => api.get('/api/users/simple').then(r => r.data),
   list: () => api.get('/api/users/').then(r => r.data),
   update: (id: number, data: any) => api.put(`/api/users/${id}`, data).then(r => r.data),
   delete: (id: number) => api.delete(`/api/users/${id}`).then(r => r.data),

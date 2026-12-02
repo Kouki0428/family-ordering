@@ -18,7 +18,8 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 # 部署时建议通过环境变量覆盖，避免 token 被伪造
 SECRET_KEY = os.environ.get("SECRET_KEY", "family-ordering-dev-secret-change-me")
-TOKEN_TTL_SECONDS = int(os.environ.get("TOKEN_TTL_SECONDS", str(7 * 24 * 60 * 60)))
+TOKEN_TTL_SECONDS = int(os.environ.get("TOKEN_TTL_SECONDS", str(30 * 24 * 60 * 60)))
+REMEMBER_TTL_SECONDS = int(os.environ.get("REMEMBER_TTL_SECONDS", str(365 * 24 * 60 * 60)))
 
 
 def _b64encode(data: bytes) -> str:
@@ -43,13 +44,18 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 
-def create_access_token(user: User) -> str:
-    """生成带 HMAC 签名和有效期的 token，格式：payload.signature"""
+def create_access_token(user: User, remember: bool = False) -> str:
+    """生成带 HMAC 签名和有效期的 token，格式：payload.signature
+
+    remember=True 时使用更长的有效期，用于「记住登录」免密场景。
+    """
+    ttl = REMEMBER_TTL_SECONDS if remember else TOKEN_TTL_SECONDS
     payload = {
         "id": user.id,
         "username": user.username,
         "is_admin": bool(user.is_admin),
-        "exp": int(time.time()) + TOKEN_TTL_SECONDS,
+        "remember": bool(remember),
+        "exp": int(time.time()) + ttl,
     }
     body = _b64encode(
         json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")

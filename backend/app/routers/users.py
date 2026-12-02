@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
-from app.auth import get_current_admin
+from app.auth import get_current_admin, get_current_user
 from app.database import get_db
 from app.models import User
 
@@ -31,6 +31,17 @@ def _to_response(user: User) -> dict:
         "is_admin": bool(user.is_admin),
         "created_at": user.created_at,
     }
+
+
+@router.get("/simple")
+def list_users_simple(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+):
+    """家庭成员精简列表（所有登录用户可见），用于下单时指定用餐人"""
+    return [
+        {"id": user.id, "username": user.username}
+        for user in db.query(User).order_by(User.id).all()
+    ]
 
 
 @router.get("/", response_model=List[UserResponse])

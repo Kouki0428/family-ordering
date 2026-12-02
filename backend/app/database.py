@@ -1,4 +1,5 @@
 """SQLite 数据库连接与表初始化"""
+import json
 import os
 from pathlib import Path
 
@@ -44,9 +45,45 @@ def _migrate_orders_table():
             )
 
 
+def _migrate_order_items():
+    """把历史订单的菜品 JSON 补上四区字段（幂等）"""
+    legacy_map = {"待确认": "待掌勺", "预订": "制作中", "已完成": "已完成"}
+    with engine.begin() as conn:
+        tables = {
+            row[0]
+            for row in conn.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))
+        }
+        if "orders" not in tables:
+            return
+        rows = conn.execute(text("SELECT id, status, items FROM orders")).fetchall()
+        for order_id, status, raw_items in rows:
+            try:
+                items = json.loads(raw_items) if isinstance(raw_items, str) else raw_items
+            except (ValueError, TypeError):
+                continue
+            if not isinstance(items, list):
+                continue
+            default_zone = legacy_map.get(status, "待掌勺")
+            changed = False
+            for item in items:
+                if not isinstance(item, dict) or "zone" in item:
+                    continue
+                item["assignee_id"] = None
+                item["assignee_name"] = None
+                item["zone"] = default_zone
+                item["claimed_by"] = None
+                changed = True
+            if changed:
+                conn.execute(
+                    text("UPDATE orders SET items = :items WHERE id = :id"),
+                    {"items": json.dumps(items, ensure_ascii=False), "id": order_id},
+                )
+
+
 def init_db():
     """初始化数据库表结构"""
     from app.models import Menu, Order, User  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
     _migrate_orders_table()
+    _migrate_order_items()
