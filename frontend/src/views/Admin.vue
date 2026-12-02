@@ -1,143 +1,161 @@
 <template>
-  <div class="admin-page">
-    <el-container>
-      <el-header>
-        <div class="header-content">
-          <h1>家庭点餐 · 管理后台</h1>
-          <div class="user-info">
-            <el-tag v-if="wsConnected" type="success" size="small">
-              <span class="pulse-dot">●</span> 实时连接
-            </el-tag>
-            <el-tag v-else type="danger" size="small">
-              <span class="pulse-dot">○</span> 已断开
-            </el-tag>
-            <span>👤 {{ user?.username }}</span>
-            <el-button size="small" @click="logout">退出</el-button>
+  <div class="glass-page">
+    <div class="glass-shell">
+      <div class="glass-card glass-topbar">
+        <div class="glass-brand">
+          <div class="glass-mark">⚙️</div>
+          <div>
+            <h1 class="glass-title">家庭点餐 · 管理后台</h1>
+            <p class="glass-subtitle">管菜单、看订单、设权限</p>
           </div>
         </div>
-      </el-header>
-      <el-main>
-        <el-tabs v-model="activeTab">
+        <div class="glass-actions">
+          <span class="glass-chip" :class="wsConnected ? 'teal' : 'coral'">
+            <span class="pulse-dot">{{ wsConnected ? '●' : '○' }}</span>
+            {{ wsConnected ? '实时连接' : '已断开' }}
+          </span>
+          <span class="glass-chip">👤 {{ user?.username }}</span>
+          <el-button size="small" @click="logout">退出</el-button>
+        </div>
+      </div>
+
+      <div class="glass-card glass-section">
+        <el-tabs v-model="activeTab" class="admin-tabs">
           <!-- 菜单管理 -->
           <el-tab-pane label="菜单管理" name="menus">
-            <el-button type="primary" @click="openMenuDialog()">+ 新增菜单</el-button>
-            <el-table :data="menus" style="width: 100%; margin-top: 20px">
-              <el-table-column prop="id" label="ID" width="80" />
-              <el-table-column prop="name" label="菜品名称" />
-              <el-table-column prop="category" label="分类" width="120" />
-              <el-table-column prop="meal_type" label="餐段" width="100">
-                <template #default="{ row }">
-                  <el-tag size="small">{{ getMealTypeIcon(row.meal_type) }} {{ row.meal_type }}</el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column prop="is_available" label="状态" width="100">
-                <template #default="{ row }">
-                  <el-tag :type="row.is_available ? 'success' : 'info'">
-                    {{ row.is_available ? '可售' : '下架' }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" width="200">
-                <template #default="{ row }">
-                  <el-button size="small" @click="openMenuDialog(row)">编辑</el-button>
-                  <el-button size="small" type="danger" @click="deleteMenu(row.id)">删除</el-button>
-                </template>
-              </el-table-column>
-            </el-table>
+            <div class="tab-head">
+              <h2 class="glass-section-title">菜品列表</h2>
+              <el-button type="primary" @click="openMenuDialog()">+ 新增菜品</el-button>
+            </div>
+            <div class="glass-table-wrap">
+              <el-table :data="menus" style="width: 100%">
+                <el-table-column prop="id" label="ID" width="80" />
+                <el-table-column prop="name" label="菜品名称" />
+                <el-table-column prop="category" label="分类" width="120" />
+                <el-table-column prop="meal_type" label="餐段" width="110">
+                  <template #default="{ row }">
+                    <el-tag size="small">{{ getMealTypeIcon(row.meal_type) }} {{ row.meal_type }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="is_available" label="状态" width="100">
+                  <template #default="{ row }">
+                    <el-tag :type="row.is_available ? 'success' : 'info'">
+                      {{ row.is_available ? '可售' : '下架' }}
+                    </el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="200">
+                  <template #default="{ row }">
+                    <el-button size="small" @click="openMenuDialog(row)">编辑</el-button>
+                    <el-button size="small" type="danger" @click="deleteMenu(row.id)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
           </el-tab-pane>
 
           <!-- 订单管理 -->
           <el-tab-pane label="订单管理" name="orders">
-            <el-table :data="orders" style="width: 100%">
-              <el-table-column prop="id" label="订单号" width="80" />
-              <el-table-column prop="status" label="状态" width="120">
-                <template #default="{ row }">
-                  <el-tag :type="getStatusTagType(row.status)">{{ row.status }}</el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column prop="meal_type" label="餐段" width="80" />
-              <el-table-column prop="items" label="菜品" min-width="250">
-                <template #default="{ row }">
-                  <span v-for="(item, i) in row.items" :key="i">
-                    {{ item.name }}×{{ item.quantity }}{{ i < row.items.length - 1 ? '、' : '' }}
-                  </span>
-                </template>
-              </el-table-column>
-              <el-table-column prop="note" label="备注" min-width="150">
-                <template #default="{ row }">
-                  <el-tag v-if="row.note" type="warning" size="small">{{ row.note }}</el-tag>
-                  <span v-else>-</span>
-                </template>
-              </el-table-column>
-              <el-table-column prop="created_at" label="下单时间" width="180">
-                <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
-              </el-table-column>
-              <el-table-column label="操作" width="260">
-                <template #default="{ row }">
-                  <el-button
-                    v-if="row.status === '待确认'"
-                    type="primary"
-                    size="small"
-                    @click="updateOrderStatus(row.id, '预订')"
-                  >
-                    确认订单
-                  </el-button>
-                  <el-button
-                    v-if="row.status === '预订'"
-                    type="warning"
-                    size="small"
-                    @click="updateOrderStatus(row.id, '待确认')"
-                  >
-                    退回
-                  </el-button>
-                  <el-button
-                    v-if="row.status !== '已完成'"
-                    type="success"
-                    size="small"
-                    @click="updateOrderStatus(row.id, '已完成')"
-                  >
-                    完成
-                  </el-button>
-                </template>
-              </el-table-column>
-            </el-table>
+            <div class="tab-head">
+              <h2 class="glass-section-title">全部订单</h2>
+            </div>
+            <div class="glass-table-wrap">
+              <el-table :data="orders" style="width: 100%">
+                <el-table-column prop="id" label="订单号" width="80" />
+                <el-table-column prop="status" label="状态" width="120">
+                  <template #default="{ row }">
+                    <el-tag :type="getStatusTagType(row.status)">{{ row.status }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="meal_type" label="餐段" width="80" />
+                <el-table-column prop="items" label="菜品" min-width="250">
+                  <template #default="{ row }">
+                    <span v-for="(item, i) in row.items" :key="i">
+                      {{ item.name }}×{{ item.quantity }}{{ i < row.items.length - 1 ? '、' : '' }}
+                    </span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="note" label="备注" min-width="150">
+                  <template #default="{ row }">
+                    <el-tag v-if="row.note" type="warning" size="small">{{ row.note }}</el-tag>
+                    <span v-else>-</span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="created_at" label="下单时间" width="180">
+                  <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
+                </el-table-column>
+                <el-table-column label="操作" width="260">
+                  <template #default="{ row }">
+                    <el-button
+                      v-if="row.status === '待确认'"
+                      type="primary"
+                      size="small"
+                      @click="updateOrderStatus(row.id, '预订')"
+                    >
+                      确认订单
+                    </el-button>
+                    <el-button
+                      v-if="row.status === '预订'"
+                      type="warning"
+                      size="small"
+                      @click="updateOrderStatus(row.id, '待确认')"
+                    >
+                      退回
+                    </el-button>
+                    <el-button
+                      v-if="row.status !== '已完成'"
+                      type="success"
+                      size="small"
+                      @click="updateOrderStatus(row.id, '已完成')"
+                    >
+                      完成
+                    </el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
           </el-tab-pane>
 
           <!-- 用户管理 -->
           <el-tab-pane label="用户管理" name="users" v-if="user?.is_admin">
-            <el-table :data="users" style="width: 100%">
-              <el-table-column prop="id" label="ID" width="80" />
-              <el-table-column prop="username" label="用户名" />
-              <el-table-column label="角色" width="150">
-                <template #default="{ row }">
-                  <el-tag v-if="row.is_admin" type="danger">管理员</el-tag>
-                  <el-tag v-else type="info">普通用户</el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" width="300">
-                <template #default="{ row }">
-                  <el-checkbox 
-                    v-model="row.is_admin" 
-                    @change="updateUserRole(row.id, 'is_admin', row.is_admin)"
-                    style="margin-right: 15px"
-                  >
-                    管理员
-                  </el-checkbox>
-                  <el-button 
-                    type="danger" 
-                    size="small" 
-                    @click="deleteUser(row.id)"
-                    :disabled="row.id === user.id"
-                  >
-                    删除
-                  </el-button>
-                </template>
-              </el-table-column>
-            </el-table>
+            <div class="tab-head">
+              <h2 class="glass-section-title">家庭成员</h2>
+            </div>
+            <div class="glass-table-wrap">
+              <el-table :data="users" style="width: 100%">
+                <el-table-column prop="id" label="ID" width="80" />
+                <el-table-column prop="username" label="用户名" />
+                <el-table-column label="角色" width="150">
+                  <template #default="{ row }">
+                    <el-tag v-if="row.is_admin" type="danger">管理员</el-tag>
+                    <el-tag v-else type="info">普通用户</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="300">
+                  <template #default="{ row }">
+                    <el-checkbox
+                      v-model="row.is_admin"
+                      @change="updateUserRole(row.id, 'is_admin', row.is_admin)"
+                      style="margin-right: 15px"
+                    >
+                      管理员
+                    </el-checkbox>
+                    <el-button
+                      type="danger"
+                      size="small"
+                      @click="deleteUser(row.id)"
+                      :disabled="row.id === user.id"
+                    >
+                      删除
+                    </el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </div>
           </el-tab-pane>
         </el-tabs>
-      </el-main>
-    </el-container>
+      </div>
+    </div>
 
     <!-- 菜单编辑弹窗 -->
     <el-dialog v-model="menuDialogVisible" :title="editingMenu ? '编辑菜单' : '新增菜单'">
@@ -178,7 +196,6 @@
         <el-button type="primary" @click="saveMenu">保存</el-button>
       </template>
     </el-dialog>
-
   </div>
 </template>
 
@@ -339,13 +356,13 @@ onMounted(() => {
   loadMenus()
   loadOrders()
   loadUsers()
-  
+
   // 注册 WebSocket 消息回调
   removeCallback = onMessage((data) => {
     if (data.type === 'order_created' || data.type === 'order_status_changed') {
       // 自动刷新订单列表
       loadOrders()
-      
+
       // 显示通知
       if (data.type === 'order_created') {
         showNotification(
@@ -372,32 +389,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.admin-page {
-  padding: 0;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-.header-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-}
-
-.tip {
-  color: #666;
-  padding: 10px;
-  background: #f5f5f5;
-  border-radius: 4px;
-  margin-bottom: 10px;
-}
-
 .pulse-dot {
   display: inline-block;
   animation: pulse 2s infinite;
@@ -406,5 +397,25 @@ onUnmounted(() => {
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
+}
+
+.admin-tabs :deep(.el-tabs__header) {
+  margin-bottom: 20px;
+}
+
+.tab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+.tab-head .glass-section-title {
+  margin-bottom: 0;
+}
+
+.glass-table-wrap {
+  margin-top: 12px;
 }
 </style>

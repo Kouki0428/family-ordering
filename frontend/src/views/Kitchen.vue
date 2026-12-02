@@ -1,66 +1,63 @@
 <template>
-  <div class="kitchen-page">
-    <div class="header">
-      <h1>🍳 后厨订单大屏</h1>
-      <div class="connection-status">
-        <el-tag :type="wsConnected ? 'success' : 'danger'" size="small">
-          <span class="pulse-dot">{{ wsConnected ? '●' : '○' }}</span>
-          {{ wsConnected ? '已连接' : '已断开' }}
-        </el-tag>
-        <el-tag size="small" type="warning">待确认: {{ pendingCount }}</el-tag>
-        <el-tag size="small" type="primary">制作中: {{ makingCount }}</el-tag>
+  <div class="glass-kitchen">
+    <div class="glass-shell">
+      <div class="glass-card glass-topbar">
+        <div class="glass-brand">
+          <div class="glass-mark">🍳</div>
+          <div>
+            <h1 class="glass-title">后厨订单大屏</h1>
+            <p class="glass-subtitle">新订单会实时出现在这里</p>
+          </div>
+        </div>
+        <div class="glass-actions">
+          <span class="glass-chip" :class="wsConnected ? 'teal' : 'coral'">
+            <span class="pulse-dot">{{ wsConnected ? '●' : '○' }}</span>
+            {{ wsConnected ? '已连接' : '已断开' }}
+          </span>
+          <span class="glass-chip warm">待确认 {{ pendingCount }}</span>
+          <span class="glass-chip teal">制作中 {{ makingCount }}</span>
+        </div>
       </div>
-    </div>
 
-    <!-- 订单列表 -->
-    <div class="orders-grid">
-      <el-card
-        v-for="order in activeOrders"
-        :key="order.id"
-        class="order-card"
-        :class="`status-${order.status}`"
-        shadow="hover"
-      >
-        <div class="order-header">
-          <span class="order-id">#{{ order.id }}</span>
-          <div class="order-meta">
-            <el-tag :type="order.status === '预订' ? 'success' : 'warning'" size="small">
+      <div v-if="activeOrders.length === 0" class="glass-card glass-section glass-empty">
+        暂无待处理订单
+      </div>
+      <div v-else class="glass-order-grid">
+        <div
+          v-for="order in activeOrders"
+          :key="order.id"
+          class="glass-order-card kitchen-card"
+          :class="order.status === '待确认' ? 'pending' : 'making'"
+        >
+          <div class="glass-order-head">
+            <span class="glass-order-id">#{{ order.id }}</span>
+            <span class="glass-chip" :class="order.status === '待确认' ? 'warm' : 'teal'">
               {{ order.status }}
-            </el-tag>
-            <el-tag size="small" type="info">{{ order.meal_type }} · {{ order.username || '家人' }}</el-tag>
+            </span>
+            <span class="glass-chip">{{ order.meal_type }} · {{ order.username || '家人' }}</span>
+          </div>
+          <div v-for="(item, index) in order.items" :key="index" class="glass-order-item kitchen-item">
+            <span>{{ item.name }}</span>
+            <span>× {{ item.quantity }}</span>
+          </div>
+          <div v-if="order.note" class="kitchen-note">备注：{{ order.note }}</div>
+          <div class="order-actions">
+            <el-button
+              v-if="order.status === '待确认'"
+              type="primary"
+              @click="updateStatus(order.id, '预订')"
+            >
+              确认订单
+            </el-button>
+            <el-button
+              v-if="order.status === '预订'"
+              type="success"
+              @click="updateStatus(order.id, '已完成')"
+            >
+              完成
+            </el-button>
           </div>
         </div>
-        <div class="order-items">
-          <div v-for="(item, index) in order.items" :key="index" class="order-item">
-            <span class="item-name">{{ item.name }}</span>
-            <span class="item-quantity">×{{ item.quantity }}</span>
-          </div>
-        </div>
-        <div class="order-footer" v-if="order.note">
-          <el-tag type="warning" size="small">备注: {{ order.note }}</el-tag>
-        </div>
-        <div class="order-actions">
-          <el-button
-            v-if="order.status === '待确认'"
-            type="primary"
-            size="small"
-            @click="updateStatus(order.id, '预订')"
-          >
-            确认订单
-          </el-button>
-          <el-button
-            v-if="order.status === '预订'"
-            type="success"
-            size="small"
-            @click="updateStatus(order.id, '已完成')"
-          >
-            完成
-          </el-button>
-        </div>
-      </el-card>
-
-      <div v-if="activeOrders.length === 0" class="empty-state">
-        <p>暂无待处理订单</p>
       </div>
     </div>
   </div>
@@ -103,13 +100,13 @@ const updateStatus = async (orderId: number, status: string) => {
 
 onMounted(() => {
   loadOrders()
-  
+
   // 注册 WebSocket 消息回调
   removeCallback = onMessage((data) => {
     if (data.type === 'order_created' || data.type === 'order_status_changed') {
       // 自动刷新订单
       loadOrders()
-      
+
       // 显示通知
       if (data.type === 'order_created') {
         showNotification(
@@ -120,7 +117,7 @@ onMounted(() => {
       }
     }
   })
-  
+
   // 定期刷新（兜底）
   refreshTimer = setInterval(loadOrders, 30000)
 })
@@ -136,119 +133,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.kitchen-page {
-  padding: 20px;
-  max-width: 1400px;
-  margin: 0 auto;
-  background: #1a1a2e;
-  min-height: 100vh;
-  color: #fff;
-}
-
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 30px;
-  padding: 20px;
-  background: #16213e;
-  border-radius: 12px;
-}
-
-.header h1 {
-  margin: 0;
-  font-size: 28px;
-}
-
-.connection-status {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.orders-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 20px;
-}
-
-.order-card {
-  background: #16213e;
-  border: 2px solid #0f3460;
-  color: #fff;
-  border-radius: 12px;
-}
-
-.order-card.status-预订 {
-  border-color: #67c23a;
-}
-
-.order-card.status-待确认 {
-  border-color: #e6a23c;
-}
-
-.order-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #0f3460;
-}
-
-.order-meta {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.order-id {
-  font-size: 20px;
-  font-weight: bold;
-  color: #e6a23c;
-}
-
-.order-items {
-  margin-bottom: 15px;
-}
-
-.order-item {
-  display: flex;
-  justify-content: space-between;
-  padding: 5px 0;
-  font-size: 16px;
-}
-
-.item-name {
-  color: #e0e0e0;
-}
-
-.item-quantity {
-  color: #e6a23c;
-  font-weight: bold;
-}
-
-.order-footer {
-  margin-bottom: 15px;
-}
-
-.order-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-}
-
-.empty-state {
-  grid-column: 1 / -1;
-  text-align: center;
-  padding: 60px;
-  color: #666;
-}
-
-.empty-state p {
-  font-size: 24px;
-}
-
 .pulse-dot {
   display: inline-block;
   animation: pulse 2s infinite;
@@ -257,5 +141,38 @@ onUnmounted(() => {
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
+}
+
+.glass-kitchen .glass-order-id {
+  font-size: 24px;
+  color: #ffcf83;
+}
+
+.glass-kitchen .glass-order-card {
+  font-size: 17px;
+}
+
+.glass-order-card.pending { border-color: rgba(232, 163, 61, 0.4); }
+.glass-order-card.making { border-color: rgba(55, 168, 155, 0.4); }
+
+.kitchen-item {
+  font-size: 19px;
+  padding: 9px 0;
+}
+
+.kitchen-note {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  color: #ffcf83;
+  background: rgba(232, 163, 61, 0.12);
+  border: 1px solid rgba(232, 163, 61, 0.22);
+}
+
+.order-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
 }
 </style>
