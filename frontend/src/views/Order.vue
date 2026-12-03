@@ -367,7 +367,7 @@ onUnmounted(() => {
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin-bottom: var(--spacing-16); }
 .panel-head .panel-title { margin-bottom: 0; }
 .dish { cursor: pointer; }
-.dish-add-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 188px; color: var(--ink-soft); font-size: var(--text-body); border: 1px dashed rgba(85,123,121,0.5); background: rgba(255,255,255,0.3); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(8px); }
+.dish-add-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 122px; padding: var(--spacing-16); color: var(--ink-soft); font-size: var(--text-body); border: 1px dashed rgba(85,123,121,0.5); background: rgba(255,255,255,0.3); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(8px); }
 .dish-add-card .plus { font-size: 34px; color: var(--color-focus); line-height: 1; }
 .my-order-list { display: grid; gap: var(--spacing-12); }
 .my-order { padding: var(--spacing-12) var(--spacing-16); border-radius: var(--r-md); background: rgba(228,239,235,0.42); border: 1px solid rgba(255,255,255,0.7); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(8px); }
