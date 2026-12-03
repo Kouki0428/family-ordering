@@ -84,17 +84,12 @@ public final class MainActivity extends AppCompatActivity {
     /** 沉浸式状态栏：透明背景 + 深色图标 + 内容延伸到状态栏下方 */
     private void setupImmersiveStatusBar() {
         android.view.Window window = getWindow();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-        }
-        // Android 6+ 深色状态栏图标
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            android.view.View decor = window.getDecorView();
-            decor.setSystemUiVisibility(decor.getSystemUiVisibility()
-                    | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-        }
+        // 关键：让内容真正延伸到状态栏下方（老 setSystemUiVisibility 不做这个）
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false);
+        window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        androidx.core.view.WindowInsetsControllerCompat controller =
+                new androidx.core.view.WindowInsetsControllerCompat(window, window.getDecorView());
+        controller.setAppearanceLightStatusBars(true);  // 深色图标
     }
 
     /** 把状态栏高度注入前端 --safe-top，配合沉浸式透明状态栏避免内容被遮挡 */
