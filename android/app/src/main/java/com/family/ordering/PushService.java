@@ -16,6 +16,7 @@ import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import okhttp3.OkHttpClient;
@@ -151,11 +152,38 @@ public final class PushService extends Service {
             JSONObject data = msg.optJSONObject("data");
             if (data == null) return;
             String title = null, body = null;
+            // 事件名统一到四个分类：order_created / order_done / item_rated / order_cancelled
+            String eventType = "item_zone_changed".equals(type) || "order_status_changed".equals(type)
+                    ? "order_done" : type;
+            // 「给谁吃」：当前用户是被指定的用餐人（且不是下单人）时单独提醒
+            boolean forMe = false;
+            int myId = AppConfig.getUserId(this);
+            JSONObject orderObj = data.optJSONObject("order");
+            if ("order_created".equals(type) && myId > 0 && orderObj != null) {
+                if (orderObj.optInt("user_id", -1) != myId) {
+                    JSONArray assignees = data.optJSONArray("assignees");
+                    if (assignees != null) {
+                        for (int i = 0; i < assignees.length(); i++) {
+                            if (assignees.optJSONObject(i) != null
+                                    && assignees.optJSONObject(i).optInt("id") == myId) {
+                                forMe = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
             switch (type) {
                 case "order_created": {
                     JSONObject order = data.optJSONObject("order");
-                    title = "新报餐";
-                    body = "订单 #" + (order == null ? "?" : order.optInt("id")) + " 已提交";
+                    if (forMe) {
+                        title = "给你点了菜";
+                        body = orderObj.optString("username", "家人") + " 点了你爱吃的，订单 #"
+                                + (order == null ? "?" : order.optInt("id"));
+                    } else {
+                        title = "新报餐";
+                        body = "订单 #" + (order == null ? "?" : order.optInt("id")) + " 已提交";
+                    }
                     break;
                 }
                 case "item_rated": {
@@ -184,12 +212,12 @@ public final class PushService extends Service {
                 default:
                     return;
             }
-            // 按用户在「我的→通知→系统通知」里的偏好过滤
-            if (!AppConfig.notifyAllowed(this, type)) return;
+            // 按用户在「我的→通知→系统通知」里的偏好过滤（用统一后的事件名）
+            if (!AppConfig.notifyAllowed(this, eventType)) return;
             // 页面不在前台时记入未读，供下次打开时铃铛显示
             if (!MainActivity.isForeground()) {
-                String t = "order_created".equals(type) ? "warning"
-                        : "item_rated".equals(type) ? "success" : "info";
+                String t = "order_created".equals(eventType) ? "warning"
+                        : "item_rated".equals(eventType) ? "success" : "info";
                 UnreadStore.add(this, title, body, t);
             }
             notifyMessage(title, body);

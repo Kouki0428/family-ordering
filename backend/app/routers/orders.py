@@ -166,12 +166,20 @@ def _order_username(db: Session, order: Order) -> Optional[str]:
 
 def _broadcast_order(order: Order, db: Session, event_type: str = "order_status_changed"):
     username = _order_username(db, order)
+    # 汇总被指定为用餐人的成员，供前端/APK 判断「给你点了菜」
+    assignees = []
+    for i in _normalize_items(order):
+        aid = i.get("assignee_id")
+        if aid is not None and not any(a["id"] == aid for a in assignees):
+            assignees.append({"id": aid, "name": i.get("assignee_name") or ""})
     return manager.broadcast(
         {
             "type": event_type,
             "data": {
+                "assignees": assignees,
                 "order": {
                     "id": order.id,
+                    "user_id": order.user_id,
                     "status": CANCELLED if order.cancelled else _derive_status(_normalize_items(order)),
                     "meal_type": order.meal_type or "早餐",
                     "meal_date": order.meal_date or "",
@@ -196,9 +204,12 @@ def _order_summary(order: Order) -> str:
     return f"餐段：{order.meal_type or '早餐'}" + (f" · {when}" if when else "") + "\n" + "、".join(parts)
 
 
-def notify_mail(title: str, body: str, extra: str = "", event_type: str = "") -> None:
+def notify_mail(title: str, body: str, extra: str = "", event_type: str = "", exclude_user_ids: list = None, only_user_ids: list = None) -> None:
     """后台发邮件，不阻塞业务主流程"""
-    asyncio.create_task(send_notification(title, body, extra, event_type=event_type))
+    asyncio.create_task(send_notification(
+        title, body, extra, event_type=event_type,
+        exclude_user_ids=exclude_user_ids, only_user_ids=only_user_ids,
+    ))
 
 
 async def broadcast_order_created(order: Order, db: Session):
@@ -340,12 +351,24 @@ async def create_order(
     db.refresh(db_order)
 
     await broadcast_order_created(db_order, db)
+    # 被指定为用餐人的成员（排除下单人本人），单独发「给你点了菜」
+    eater_ids = sorted({i["assignee_id"] for i in items_data
+                        if i.get("assignee_id") is not None and i["assignee_id"] != current_user.id})
     notify_mail(
         f"新报餐 · #{db_order.id}",
         f"{current_user.username} 提交了新的报餐",
         _order_summary(db_order) + (f"\n备注：{db_order.note}" if db_order.note else ""),
         event_type="order_created",
+        exclude_user_ids=eater_ids,
     )
+    if eater_ids:
+        notify_mail(
+            f"给你点了菜 · #{db_order.id}",
+            f"{current_user.username} 给你点了菜",
+            _order_summary(db_order),
+            event_type="order_created",
+            only_user_ids=eater_ids,
+        )
     return _serialize_order(db_order, current_user.username)
 
 

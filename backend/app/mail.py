@@ -103,12 +103,14 @@ def _send_sync(cfg: dict, recipients: list, title: str, body: str, extra: str = 
 
 async def send_notification(
     title: str, body: str, extra: str = "", event_type: str = "",
-    to_override: list = None,
+    to_override: list = None, exclude_user_ids: list = None, only_user_ids: list = None,
 ) -> None:
     """异步发通知邮件。未启用或无收件人静默跳过，绝不影响主流程。
 
     event_type 对应 notify_types 里的值；为空表示该事件所有人都能收到。
     to_override 用于测试邮件等指定收件人的场景。
+    exclude_user_ids 用于排除某些用户（如「给你点了菜」单独发时排除普通新报餐）。
+    only_user_ids 用于只发给指定用户（配合「给你点了菜」）。
     """
     db = SessionLocal()
     try:
@@ -122,7 +124,13 @@ async def send_notification(
             q = db.query(User).filter(User.notify_email.isnot(None), User.notify_email != "")
             users = q.all()
             recipients = []
+            excluded = set(exclude_user_ids or [])
+            only = set(only_user_ids or [])
             for u in users:
+                if u.id in excluded:
+                    continue
+                if only and u.id not in only:
+                    continue
                 types = u.notify_types or []
                 # 未设置偏好（空列表）默认接收所有；设置了则按勾选过滤
                 if not types or not event_type or event_type in types:

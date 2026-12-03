@@ -332,7 +332,16 @@ onMounted(async () => {
   removeCallback = onMessage((data) => {
     if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'order_deleted' || data.type === 'item_rated') {
       loadMine(); loadToClaim()
-      if (data.type === 'order_created') showNotification('新报餐', `订单 #${data.data?.order?.id} 已提交`, 'warning', 'order_created')
+      if (data.type === 'order_created') {
+        const order = data.data?.order || {}
+        const forMe = order.user_id !== user.value.id
+          && (data.data?.assignees || []).some((a: any) => a.id === user.value.id)
+        if (forMe) {
+          showNotification('给你点了菜', `${order.username || '家人'} 点了你爱吃的，订单 #${order.id}`, 'warning', 'order_created')
+        } else {
+          showNotification('新报餐', `订单 #${order.id} 已提交`, 'warning', 'order_created')
+        }
+      }
       else if (data.type === 'order_cancelled') showNotification('订单取消', `订单 #${data.data?.order?.id} 已取消`, 'warning', 'order_cancelled')
     }
   })
