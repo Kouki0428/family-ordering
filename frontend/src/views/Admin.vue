@@ -5,18 +5,32 @@
         <el-tabs v-model="activeTab">
           <el-tab-pane label="菜单管理" name="menus">
             <div class="tab-head">
-              <h2 class="panel-title">菜品列表</h2>
+              <h2 class="panel-title">菜品列表 <span class="hint">{{ filteredMenus.length }} / {{ menus.length }}</span></h2>
               <el-button type="primary" @click="openMenuDialog()">+ 新增菜品</el-button>
             </div>
+            <div class="menu-filters">
+              <el-input v-model="menuKeyword" placeholder="搜索菜品名称" clearable style="width: 180px" />
+              <el-select v-model="menuCategory" clearable placeholder="全部分类" style="width: 130px">
+                <el-option v-for="c in categoryOptions" :key="c" :label="c" :value="c" />
+              </el-select>
+              <el-select v-model="menuMealType" clearable placeholder="全部餐段" style="width: 130px">
+                <el-option v-for="m in meals" :key="m.value" :label="m.label" :value="m.value" />
+              </el-select>
+              <el-select v-model="menuAvailable" clearable placeholder="全部状态" style="width: 130px">
+                <el-option label="可售" :value="1" />
+                <el-option label="下架" :value="0" />
+              </el-select>
+              <el-button text @click="resetMenuFilters">重置</el-button>
+            </div>
             <div class="table-wrap">
-              <el-table :data="menus" style="width: 100%">
-                <el-table-column prop="id" label="ID" width="70" />
-                <el-table-column prop="name" label="菜品名称" min-width="120" />
-                <el-table-column prop="category" label="分类" width="100" />
-                <el-table-column prop="meal_type" label="餐段" width="110">
+              <el-table :data="filteredMenus" style="width: 100%">
+                <el-table-column prop="id" label="ID" width="70" sortable />
+                <el-table-column prop="name" label="菜品名称" min-width="120" sortable />
+                <el-table-column prop="category" label="分类" width="100" sortable />
+                <el-table-column prop="meal_type" label="餐段" width="110" sortable>
                   <template #default="{ row }"><el-tag size="small">{{ getMealTypeIcon(row.meal_type) }} {{ row.meal_type }}</el-tag></template>
                 </el-table-column>
-                <el-table-column prop="is_available" label="状态" width="90">
+                <el-table-column prop="is_available" label="状态" width="90" sortable>
                   <template #default="{ row }"><el-tag :type="row.is_available ? 'success' : 'info'">{{ row.is_available ? '可售' : '下架' }}</el-tag></template>
                 </el-table-column>
                 <el-table-column label="操作" width="160">
@@ -29,7 +43,7 @@
             </div>
           </el-tab-pane>
 
-          <el-tab-pane label="订单管理" name="orders">
+          <el-tab-pane v-if="user?.is_admin" label="订单管理" name="orders">
             <h2 class="panel-title">全部订单</h2>
             <div class="table-wrap">
               <el-table :data="orders" style="width: 100%">
@@ -152,7 +166,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { menuApi, orderApi, authApi, usersApi, settingsApi } from '../api'
@@ -193,6 +207,21 @@ const meals = [
   { label: '夜宵', value: '夜宵', icon: '🌃' },
 ]
 const menuForm = ref({ name: '', category: '热菜', meal_type: '早餐', description: '', image_url: '', is_available: true })
+
+// 菜品筛选
+const menuKeyword = ref('')
+const menuCategory = ref('')
+const menuMealType = ref('')
+const menuAvailable = ref<number | ''>('')
+const categoryOptions = computed(() => Array.from(new Set(menus.value.map((m: any) => m.category).filter(Boolean))).sort())
+const filteredMenus = computed(() => menus.value.filter((m: any) => {
+  if (menuKeyword.value && !(m.name || '').toLowerCase().includes(menuKeyword.value.toLowerCase())) return false
+  if (menuCategory.value && m.category !== menuCategory.value) return false
+  if (menuMealType.value && m.meal_type !== menuMealType.value) return false
+  if (menuAvailable.value !== '' && m.is_available !== menuAvailable.value) return false
+  return true
+}))
+const resetMenuFilters = () => { menuKeyword.value = ''; menuCategory.value = ''; menuMealType.value = ''; menuAvailable.value = '' }
 
 const loadMenus = async () => { try { menus.value = await menuApi.list(undefined, true) } catch { ElMessage.error('加载菜单失败') } }
 const loadOrders = async () => { try { orders.value = await orderApi.listAll() } catch { ElMessage.error('加载订单失败') } }
@@ -286,4 +315,9 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .mail-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: var(--spacing-12); }
 .mail-row label { font-size: var(--text-label); color: var(--ink-soft); }
 .mail-actions { display: flex; gap: var(--spacing-12); margin-top: var(--spacing-16); }
+.menu-filters { display: flex; flex-wrap: wrap; gap: var(--spacing-8); margin: var(--spacing-12) 0; }
+.hint { font-size: var(--text-label); font-weight: var(--font-weight-regular); color: var(--ink-faint); }
+@media (max-width: 720px) {
+  .menu-filters > * { flex: 1 1 130px; min-width: 0; }
+}
 </style>
