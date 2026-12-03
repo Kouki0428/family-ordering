@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.graphics.Color;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -26,6 +27,7 @@ import okhttp3.WebSocketListener;
 public final class PushService extends Service {
     private static final String TAG = "FamilyOrderPush";
     private static final String CHANNEL = "family_ordering_push";
+    private static final String CHANNEL_FOREGROUND = "family_ordering_foreground";
     private static final int FOREGROUND_ID = 1001;
     private static int messageId = 2000;
 
@@ -62,12 +64,33 @@ public final class PushService extends Service {
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (manager != null && manager.getNotificationChannel(CHANNEL) == null) {
-                NotificationChannel channel = new NotificationChannel(
+            if (manager == null) return;
+
+            // 常驻前台服务单独一个低优先级渠道，避免把消息渠道拖成静默
+            if (manager.getNotificationChannel(CHANNEL_FOREGROUND) == null) {
+                NotificationChannel fg = new NotificationChannel(
+                        CHANNEL_FOREGROUND, "后台连接", NotificationManager.IMPORTANCE_MIN);
+                fg.setDescription("家庭点餐后台保活连接");
+                fg.setSound(null, null);
+                fg.enableVibration(false);
+                fg.setShowBadge(false);
+                manager.createNotificationChannel(fg);
+            }
+
+            // 消息推送用独立的高优先级渠道：横幅 + 声音 + 震动
+            NotificationChannel channel = manager.getNotificationChannel(CHANNEL);
+            if (channel == null) {
+                channel = new NotificationChannel(
                         CHANNEL, getString(R.string.push_channel_name), NotificationManager.IMPORTANCE_HIGH);
                 channel.setDescription(getString(R.string.push_channel_desc));
-                manager.createNotificationChannel(channel);
             }
+            channel.setImportance(NotificationManager.IMPORTANCE_HIGH);
+            channel.enableLights(true);
+            channel.setLightColor(Color.parseColor("#3C7A75"));
+            channel.enableVibration(true);
+            channel.setVibrationPattern(new long[]{0, 250, 150, 250});
+            channel.setShowBadge(true);
+            manager.createNotificationChannel(channel);
         }
     }
 
@@ -80,13 +103,14 @@ public final class PushService extends Service {
     }
 
     private Notification foregroundNotification() {
-        return new NotificationCompat.Builder(this, CHANNEL)
+        return new NotificationCompat.Builder(this,
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? CHANNEL_FOREGROUND : CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle("家庭点餐")
                 .setContentText("后台连接中，消息实时推送")
                 .setContentIntent(openAppIntent())
                 .setOngoing(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setPriority(NotificationCompat.PRIORITY_MIN)
                 .build();
     }
 
@@ -175,6 +199,10 @@ public final class PushService extends Service {
                 .setContentIntent(openAppIntent())
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setVibrate(new long[]{0, 250, 150, 250})
                 .build();
         manager.notify(messageId++, notification);
     }
