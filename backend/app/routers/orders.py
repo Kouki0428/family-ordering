@@ -15,6 +15,7 @@ from app.websocket import manager
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 MEAL_TYPES = ("早餐", "午餐", "晚餐", "夜宵")
+MEAL_TIMES = {"早餐": "07:00", "午餐": "13:00", "晚餐": "18:00", "夜宵": "00:00"}
 ZONE_CLAIM = "待认领"
 ZONE_COOK = "待掌勺"
 ZONE_MAKING = "制作中"
@@ -35,6 +36,7 @@ class OrderCreate(BaseModel):
     items: List[OrderItem]
     note: str = ""
     meal_type: str = "早餐"
+    meal_time: str = ""
 
 
 class OrderStatusUpdate(BaseModel):
@@ -51,6 +53,7 @@ class OrderOut(BaseModel):
     username: Optional[str] = None
     status: str
     meal_type: str = "早餐"
+    meal_time: str = ""
     items: List[dict]
     note: str = ""
     created_at: Optional[datetime] = None
@@ -103,6 +106,7 @@ def _serialize_order(order: Order, username: Optional[str] = None) -> dict:
         "username": username,
         "status": _derive_status(items),
         "meal_type": order.meal_type or "早餐",
+        "meal_time": order.meal_time or MEAL_TIMES.get(order.meal_type, ""),
         "items": items,
         "note": order.note or "",
         "created_at": order.created_at,
@@ -131,6 +135,7 @@ def _broadcast_order(order: Order, db: Session, event_type: str = "order_status_
                     "id": order.id,
                     "status": _derive_status(_normalize_items(order)),
                     "meal_type": order.meal_type or "早餐",
+                    "meal_time": order.meal_time or MEAL_TIMES.get(order.meal_type, ""),
                     "items": _normalize_items(order),
                     "note": order.note or "",
                     "username": username,
@@ -220,6 +225,11 @@ async def create_order(
         raise HTTPException(status_code=400, detail="购物车为空")
     if order.meal_type not in MEAL_TYPES:
         raise HTTPException(status_code=400, detail=f"无效餐段，可选：{MEAL_TYPES}")
+    meal_time = (order.meal_time or "").strip() or MEAL_TIMES[order.meal_type]
+    try:
+        datetime.strptime(meal_time, "%H:%M")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="用餐时间格式无效，应为 HH:MM")
 
     items_data = []
     for item in order.items:
@@ -250,6 +260,7 @@ async def create_order(
         user_id=current_user.id,
         status=ZONE_COOK,
         meal_type=order.meal_type,
+        meal_time=meal_time,
         items=items_data,
         note=order.note or "",
     )

@@ -55,7 +55,7 @@ const meals = [
   { label: '晚餐', value: '晚餐', icon: '🌙' },
   { label: '夜宵', value: '夜宵', icon: '🌃' },
 ]
-const categories = ['热菜', '凉菜', '汤品', '主食', '饮品', '其他']
+const categories = ['热菜', '凉菜', '汤品', '主食', '面点', '饮品', '其他']
 
 const emptyForm = () => ({
   name: '',

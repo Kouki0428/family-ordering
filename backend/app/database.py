@@ -43,6 +43,15 @@ def _migrate_orders_table():
             conn.execute(
                 text("ALTER TABLE orders ADD COLUMN meal_type VARCHAR(20) DEFAULT '早餐'")
             )
+        if "meal_time" not in columns:
+            # 用餐时间：按餐段补默认值，历史订单也需要能显示
+            conn.execute(text("ALTER TABLE orders ADD COLUMN meal_time VARCHAR(10) DEFAULT ''"))
+            defaults = {"早餐": "07:00", "午餐": "13:00", "晚餐": "18:00", "夜宵": "00:00"}
+            for meal, time_value in defaults.items():
+                conn.execute(
+                    text("UPDATE orders SET meal_time = :t WHERE meal_type = :m AND (meal_time IS NULL OR meal_time = '')"),
+                    {"t": time_value, "m": meal},
+                )
 
 
 def _migrate_order_items():

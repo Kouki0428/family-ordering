@@ -31,11 +31,26 @@
         <span class="claim-arrow">›</span>
       </div>
 
-      <!-- 餐段 -->
+      <!-- 餐段与时间 -->
       <div class="panel glass glass-lip">
         <h2 class="panel-title">选择餐段</h2>
         <div class="segment">
           <button v-for="m in meals" :key="m.value" :class="{ active: selectedMealType === m.value }" @click="selectMeal(m.value)">{{ m.icon }} {{ m.label }}</button>
+        </div>
+        <div class="time-row">
+          <span class="time-label">用餐时间</span>
+          <div class="time-quick">
+            <button v-for="t in quickTimes" :key="t" :class="{ active: selectedMealTime === t }" @click="selectedMealTime = t">{{ t }}</button>
+          </div>
+          <el-time-picker
+            v-model="timePicker"
+            format="HH:mm"
+            value-format="HH:mm"
+            placeholder="自定义"
+            size="small"
+            class="time-picker"
+            @change="onTimeChange"
+          />
         </div>
       </div>
 
@@ -68,6 +83,7 @@
           <div v-for="order in myOrders" :key="order.id" class="my-order">
             <div class="my-order-head">
               <span class="chip warm">{{ order.meal_type }}</span>
+              <span class="chip">{{ order.meal_time || '07:00' }} 用餐</span>
               <span class="my-order-time">{{ formatDate(order.created_at) }}</span>
               <span class="chip" :class="order.status === '已完成' ? 'teal' : ''">{{ order.status }}</span>
             </div>
@@ -90,11 +106,7 @@
       </div>
     </div>
 
-    <nav class="tabbar">
-      <button class="tab active"><span class="ic">🍽️</span>报餐</button>
-      <button class="tab" @click="router.push('/kitchen')"><span class="ic">🍳</span>后厨</button>
-      <button class="tab" v-if="isAdmin" @click="router.push('/admin')"><span class="ic">⚙️</span>管理</button>
-    </nav>
+    <MobileTabbar active="order" />
 
     <!-- 购物车：每道菜指定用餐人 -->
     <el-drawer v-model="cartVisible" title="报餐购物车" direction="rtl" size="min(420px, 100%)">
@@ -146,6 +158,7 @@ import { ElMessage } from 'element-plus'
 import { menuApi, orderApi, usersApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
+import MobileTabbar from '../components/MobileTabbar.vue'
 
 const router = useRouter()
 const { wsConnected, onMessage } = useWebSocket()
@@ -161,6 +174,9 @@ const note = ref('')
 const cartVisible = ref(false)
 const showClaim = ref(false)
 const selectedMealType = ref('早餐')
+const selectedMealTime = ref('07:00')
+const timePicker = ref('07:00')
+const quickTimes = ['07:00', '13:00', '18:00', '00:00']
 const menuDialog = ref(false)
 const editingMenu = ref<any>(null)
 const meals = [
@@ -188,7 +204,14 @@ const toClaimCount = computed(() => toClaimItems.value.length)
 const loadMenus = async () => { try { menus.value = await menuApi.list(selectedMealType.value) } catch { ElMessage.error('加载菜单失败') } }
 const loadMine = async () => { try { myOrders.value = await orderApi.listMine() } catch { ElMessage.error('加载报餐记录失败') } }
 const loadToClaim = async () => { try { toClaimOrders.value = await orderApi.listToClaim() } catch { ElMessage.error('加载待认领失败') } }
-const selectMeal = (m: string) => { selectedMealType.value = m; loadMenus() }
+const mealDefaults: Record<string, string> = { '早餐': '07:00', '午餐': '13:00', '晚餐': '18:00', '夜宵': '00:00' }
+const selectMeal = (m: string) => {
+  selectedMealType.value = m
+  selectedMealTime.value = mealDefaults[m] || '07:00'
+  timePicker.value = selectedMealTime.value
+  loadMenus()
+}
+const onTimeChange = (v: string) => { if (v) selectedMealTime.value = v }
 
 const openAdd = () => { editingMenu.value = null; menuDialog.value = true }
 const openEdit = (menu: any) => { editingMenu.value = menu; menuDialog.value = true }
@@ -208,7 +231,7 @@ const assigneeLabel = (item: any) => {
 const submitOrder = async () => {
   if (!cart.value.length) return
   try {
-    await orderApi.create({ items: cart.value, note: note.value, meal_type: selectedMealType.value })
+    await orderApi.create({ items: cart.value, note: note.value, meal_type: selectedMealType.value, meal_time: selectedMealTime.value })
     ElMessage.success('报餐已提交')
     cart.value = []; note.value = ''; cartVisible.value = false
     loadMine()
@@ -255,6 +278,12 @@ onUnmounted(() => {
 .claim-banner strong { font-size: 14px; color: var(--warm-deep); }
 .claim-banner p { margin: 3px 0 0; font-size: 12px; color: var(--ink-soft); }
 .claim-arrow { margin-left: auto; font-size: 24px; color: var(--ink-faint); }
+.time-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.time-label { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+.time-quick { display: flex; gap: 6px; flex-wrap: wrap; }
+.time-quick button { border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.66); color: var(--ink-soft); padding: 6px 10px; border-radius: 12px; font: inherit; font-size: 12px; cursor: pointer; }
+.time-quick button.active { color: var(--warm-deep); background: rgba(255,226,176,0.72); font-weight: 600; }
+.time-picker { width: 120px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .panel-head .panel-title { margin-bottom: 0; }
 .dish { cursor: pointer; }

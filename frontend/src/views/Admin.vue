@@ -58,6 +58,9 @@
                   <template #default="{ row }"><el-tag :type="getStatusTagType(row.status)">{{ row.status }}</el-tag></template>
                 </el-table-column>
                 <el-table-column prop="meal_type" label="餐段" width="80" />
+                <el-table-column prop="meal_time" label="用餐时间" width="100">
+                  <template #default="{ row }">{{ row.meal_time || '07:00' }}</template>
+                </el-table-column>
                 <el-table-column prop="items" label="菜品" min-width="220">
                   <template #default="{ row }">
                     <span v-for="(item, i) in row.items" :key="i">{{ item.name }}×{{ item.quantity }}{{ i < row.items.length - 1 ? '、' : '' }}</span>
@@ -103,12 +106,14 @@
       </div>
     </div>
 
+    <MobileTabbar active="admin" />
+
     <el-dialog v-model="menuDialogVisible" :title="editingMenu ? '编辑菜品' : '新增菜品'">
       <el-form :model="menuForm" label-width="80px">
         <el-form-item label="菜品名称"><el-input v-model="menuForm.name" /></el-form-item>
         <el-form-item label="分类">
           <el-select v-model="menuForm.category">
-            <el-option v-for="c in ['热菜','凉菜','汤品','主食','饮品','其他']" :key="c" :label="c" :value="c" />
+            <el-option v-for="c in ['热菜','凉菜','汤品','主食','面点','饮品','其他']" :key="c" :label="c" :value="c" />
           </el-select>
         </el-form-item>
         <el-form-item label="餐段">
@@ -135,6 +140,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { menuApi, orderApi, authApi, usersApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import ImageUpload from '../components/ImageUpload.vue'
+import MobileTabbar from '../components/MobileTabbar.vue'
 
 const router = useRouter()
 const { wsConnected, onMessage } = useWebSocket()

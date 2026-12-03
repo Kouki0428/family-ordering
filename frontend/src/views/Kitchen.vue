@@ -1,5 +1,5 @@
 <template>
-  <div class="kitchen">
+  <div class="glass-page">
     <div class="glass-shell">
       <div class="glass glass-lip glass-topbar">
         <div class="glass-brand">
@@ -15,6 +15,7 @@
             <button class="active">🍳 后厨</button>
             <button v-if="isAdmin" @click="router.push('/admin')">⚙️ 管理</button>
           </nav>
+          <span class="chip">👤 {{ user?.username }}</span>
           <span class="chip" :class="wsConnected ? 'teal' : 'coral'"><i class="dot"></i>{{ wsConnected ? '已连接' : '已断开' }}</span>
         </div>
       </div>
@@ -37,6 +38,7 @@
               </div>
               <div class="dish-meta-line">
                 <span class="chip">{{ entry.order.meal_type }}</span>
+                <span class="chip warm">{{ entry.order.meal_time || '07:00' }} 用餐</span>
                 <span class="chip">{{ entry.item.assignee_name || '全体' }}</span>
               </div>
               <div class="dish-from">{{ entry.order.username || '家人' }} 点的 · #{{ entry.order.id }}</div>
@@ -54,6 +56,8 @@
         </section>
       </div>
     </div>
+
+    <MobileTabbar active="kitchen" />
   </div>
 </template>
 
@@ -63,6 +67,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { orderApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
+import MobileTabbar from '../components/MobileTabbar.vue'
 
 const router = useRouter()
 const { wsConnected, onMessage } = useWebSocket()
@@ -115,28 +120,28 @@ onUnmounted(() => {
 
 <style scoped>
 .desktop-nav { display: flex; gap: 4px; margin-right: 6px; }
-.desktop-nav button { border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.1); color: rgba(238,243,255,0.7); padding: 8px 12px; border-radius: 12px; font: inherit; font-size: 12px; cursor: pointer; }
-.desktop-nav button.active { color: #ffcf83; background: rgba(242,163,60,0.18); font-weight: 600; }
+.desktop-nav button { border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.66); color: var(--ink-soft); padding: 8px 12px; border-radius: 12px; font: inherit; font-size: 12px; cursor: pointer; }
+.desktop-nav button.active { color: var(--warm-deep); background: rgba(255,226,176,0.72); font-weight: 600; }
 @media (max-width: 720px) { .desktop-nav { display: none; } }
 .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .zone-col { min-width: 0; }
 .zone-head { display: flex; align-items: center; gap: 10px; padding: 14px; margin-bottom: 12px; }
 .zone-emoji { font-size: 22px; }
 .zone-head h2 { margin: 0; font-size: 15px; }
-.zone-head p { margin: 3px 0 0; font-size: 11px; color: rgba(238,243,255,0.6); }
+.zone-head p { margin: 3px 0 0; font-size: 11px; color: var(--ink-soft); }
 .zone-count { margin-left: auto; font-size: 20px; font-weight: 600; }
-.zone-head.warm .zone-count { color: #ffcf83; }
-.zone-head.teal .zone-count { color: #8ce4d8; }
-.zone-head.coral .zone-count { color: #ffb3b6; }
+.zone-head.warm .zone-count { color: var(--warm-deep); }
+.zone-head.teal .zone-count { color: var(--teal); }
+.zone-head.coral .zone-count { color: var(--coral); }
 .zone-body { display: grid; gap: 10px; }
 .dish-card { padding: 12px 14px; border-radius: 16px; }
 .dish-top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
-.qty { color: #ffcf83; }
+.qty { color: var(--warm-deep); }
 .dish-meta-line { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-.dish-from { margin-top: 8px; font-size: 11px; color: rgba(238,243,255,0.6); }
-.dish-note { margin-top: 6px; font-size: 11px; color: #ffcf83; }
+.dish-from { margin-top: 8px; font-size: 11px; color: var(--ink-faint); }
+.dish-note { margin-top: 6px; font-size: 11px; color: var(--warm-deep); }
 .dish-action { margin-top: 10px; display: flex; justify-content: flex-end; }
-.zone-empty { padding: 22px 10px; text-align: center; font-size: 12px; color: rgba(238,243,255,0.4); border: 1px dashed rgba(255,255,255,0.12); border-radius: 16px; }
+.zone-empty { padding: 22px 10px; text-align: center; font-size: 12px; color: var(--ink-faint); border: 1px dashed rgba(255,255,255,0.8); border-radius: 16px; }
 @media (max-width: 1100px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .board { grid-template-columns: 1fr; } }
 </style>
