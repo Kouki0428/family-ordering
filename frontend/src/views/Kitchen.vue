@@ -12,7 +12,7 @@
             <span class="zone-count">{{ zone.items.length }}</span>
           </div>
           <div class="zone-body">
-            <div v-for="entry in zone.items" :key="`${entry.order.id}-${entry.index}`" class="dish-card liquid-glass glass-lip">
+            <div v-for="entry in zone.items" :key="`${entry.order.id}-${entry.index}`" class="dish-card glass-lip">
               <div class="dish-top">
                 <strong>{{ entry.item.name }}</strong>
                 <span class="qty">× {{ entry.item.quantity }}</span>
@@ -35,6 +35,9 @@
                 </el-button>
                 <el-button v-if="zone.key === '待掌勺'" type="primary" size="small" @click="act(entry, '制作中')">开始制作</el-button>
                 <el-button v-if="zone.key === '制作中'" type="success" size="small" @click="act(entry, '已完成')">出餐完成</el-button>
+                <el-button v-if="zone.key === '已完成' && canRate(entry)" text type="primary" size="small" @click="openRate(entry)">
+                  {{ entry.item.rating ? '修改评价' : '评价这道菜' }}
+                </el-button>
               </div>
             </div>
             <div v-if="!zone.items.length" class="zone-empty">{{ zone.empty }}</div>
@@ -42,6 +45,18 @@
         </section>
       </div>
     </div>
+
+    <el-dialog v-model="rateDialog" title="评价菜品" width="min(380px, 92vw)" align-center>
+      <div v-if="rateTarget" class="rate-body">
+        <p class="rate-dish">{{ rateTarget.item.name }} × {{ rateTarget.item.quantity }} · 用餐人评价</p>
+        <el-rate v-model="rateStars" :colors="['#d8dcd9', '#a9c4bf', '#557B79']" size="large" />
+        <el-input v-model="rateComment" type="textarea" :rows="3" maxlength="100" show-word-limit placeholder="味道怎么样？说一下吧" />
+      </div>
+      <template #footer>
+        <el-button @click="rateDialog = false">取消</el-button>
+        <el-button type="primary" :disabled="!rateStars" @click="submitRate">提交评价</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -56,6 +71,36 @@ const router = useRouter()
 const { onMessage } = useWebSocket()
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const orders = ref<any[]>([])
+const rateDialog = ref(false)
+const rateTarget = ref<{ order: any; item: any; index: number } | null>(null)
+const rateStars = ref(5)
+const rateComment = ref('')
+// 掌勺人优先按实际出餐/开火的人算，其次才是认领人
+const isCook = (entry: any) => [entry.item.done_by, entry.item.made_by, entry.item.claimed_by].includes(user.value.id)
+const canRate = (entry: any) => {
+  if (isCook(entry)) return false
+  const assignee = entry.item.assignee_id
+  return assignee == null || assignee === user.value.id
+}
+const openRate = (entry: any) => {
+  rateTarget.value = entry
+  rateStars.value = 5
+  rateComment.value = ''
+  rateDialog.value = true
+}
+const submitRate = async () => {
+  if (!rateTarget.value || !rateStars.value) return
+  try {
+    const updated = await orderApi.rateItem(rateTarget.value.order.id, rateTarget.value.index, {
+      stars: rateStars.value,
+      comment: rateComment.value,
+    })
+    const fresh = updated?.items?.[rateTarget.value.index]
+    if (fresh) rateTarget.value.item.rating = fresh.rating
+    rateDialog.value = false
+    ElMessage.success('评价已提交，已推送给掌勺人')
+  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '评价失败') }
+}
 
 const entries = computed(() => {
   const out: any[] = []
@@ -106,7 +151,32 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.dish-card { padding: var(--spacing-12) var(--spacing-16); border-radius: var(--r-md); background: rgba(252,252,250,0.56); backdrop-filter: blur(6px) saturate(155%); -webkit-backdrop-filter: blur(10px) saturate(150%); box-shadow: var(--glass-shadow); }
+/* 与 dock 同款单层玻璃：接近隐形的填充 + 白边 + 一像素顶缘高光，不叠边带 */
+.dish-card {
+  position: relative;
+  isolation: isolate;
+  padding: var(--spacing-12) var(--spacing-16);
+  border-radius: var(--r-md);
+  background: linear-gradient(160deg, rgb(255 255 255 / 10%), rgb(228 239 235 / 16%));
+  border: 1px solid rgb(255 255 255 / 88%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 98%),
+    inset 0 -1px 0 rgb(37 65 74 / 10%),
+    0 14px 36px -14px rgb(8 24 38 / 28%);
+  backdrop-filter: blur(2px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+}
+.dish-card::after {
+  content: '';
+  position: absolute;
+  left: 8%; right: 8%; top: 0;
+  height: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.98) 24%, rgba(255,255,255,0.45) 68%, transparent);
+}
+.rate-body { display: flex; flex-direction: column; gap: 14px; }
+.rate-dish { margin: 0; font-weight: var(--font-weight-medium); }
 .dish-rating { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(37,65,74,0.1); font-size: var(--text-label); color: var(--ink-soft); }
 .rating-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rating-from { margin-left: auto; color: var(--ink-faint); white-space: nowrap; }

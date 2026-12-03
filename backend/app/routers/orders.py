@@ -392,14 +392,16 @@ async def rate_item(
     item = items[item_index]
     if item.get("zone") != ZONE_DONE:
         raise HTTPException(status_code=400, detail="菜品完成后才能评价")
-    # 点单人、被明确指定的用餐人、管理员可以评价；
-    # 「全体」菜品不让无关用户（尤其掌勺人自己）代替打分
-    if not (
-        order.user_id == current_user.id
-        or current_user.is_admin
-        or (item.get("assignee_id") is not None and item.get("assignee_id") == current_user.id)
-    ):
-        raise HTTPException(status_code=403, detail="只有点单人、用餐人或管理员可以评价")
+    # 掌勺人 = 出餐人 > 开始制作人 > 认领人（全体菜没有认领动作）
+    cook_id = item.get("done_by") or item.get("made_by") or item.get("claimed_by")
+    # 评价只由用餐人做：明确指定的人才能评；「全体」则任何家人都能评，
+    # 但掌勺人不能给自己做的菜打分。
+    assignee_id = item.get("assignee_id")
+    if assignee_id is None:
+        if current_user.id == cook_id:
+            raise HTTPException(status_code=403, detail="掌勺人不能给自己做的菜打分")
+    elif assignee_id != current_user.id:
+        raise HTTPException(status_code=403, detail="只有用餐人可以评价")
 
     item["rating"] = {
         "stars": update.stars,
@@ -413,7 +415,6 @@ async def rate_item(
     db.commit()
     db.refresh(order)
 
-    cook_id = item.get("claimed_by") or item.get("made_by") or item.get("done_by")
     await manager.broadcast({
         "type": "item_rated",
         "data": {
