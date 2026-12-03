@@ -148,7 +148,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { menuApi, orderApi, authApi, usersApi, settingsApi, offlineSnapshot, offlineSave, offlineAllMenus, offlineMergeMenus, reportError } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
@@ -264,22 +264,24 @@ const updateOrderStatus = async (id: number, status: string) => {
   try { await orderApi.updateStatus(id, status); ElMessage.success('状态已更新'); loadOrders() } catch (e: any) { reportError(e, '更新失败') }
 }
 const cancelOrder = async (id: number) => {
-  try {
-    await ElMessageBox.confirm(`确定取消 #${id} 这笔报餐吗？取消后家人将无法继续接单。`, '取消报餐', {
-      type: 'warning', confirmButtonText: '确定取消', cancelButtonText: '再想想',
-    })
-  } catch { return }
+  const ok = await confirmRef.value?.open({
+    title: '取消报餐',
+    message: `确定取消 #${id} 这笔报餐吗？取消后家人将无法继续接单。`,
+    confirmText: '确定取消',
+    cancelText: '再想想',
+  })
+  if (!ok) return
   try { await orderApi.cancel(id); ElMessage.success('已取消'); loadOrders() }
   catch (e: any) { reportError(e, '取消失败') }
 }
 const deleteOrder = async (row: any) => {
-  try {
-    await ElMessageBox.confirm(
-      `确定永久删除订单 #${row.id} 吗？此操作不可恢复。`,
-      '删除订单',
-      { type: 'warning', confirmButtonText: '确定删除', cancelButtonText: '再想想' }
-    )
-  } catch { return }
+  const ok = await confirmRef.value?.open({
+    title: '删除订单',
+    message: `确定永久删除订单 #${row.id} 吗？此操作不可恢复。`,
+    confirmText: '确定删除',
+    cancelText: '再想想',
+  })
+  if (!ok) return
   try {
     await orderApi.remove(row.id)
     ElMessage.success('订单已删除')
@@ -297,7 +299,13 @@ const updateUserRole = async (id: number, role: 'is_admin', value: boolean) => {
   catch (e: any) { reportError(e, '更新失败'); loadUsers() }
 }
 const deleteUser = async (id: number) => {
-  await ElMessageBox.confirm('确定删除该用户？', '提示', { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' })
+  const ok = await confirmRef.value?.open({
+    title: '删除用户',
+    message: '确定删除该用户？',
+    confirmText: '确定删除',
+    cancelText: '取消',
+  })
+  if (!ok) return
   try { await usersApi.delete(id); ElMessage.success('已删除'); loadUsers() }
   catch (e: any) { reportError(e, '删除失败') }
 }
