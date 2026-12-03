@@ -98,16 +98,7 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
-.login-tabs :deep(.el-tabs__header) { margin-bottom: 18px; }
-.remember-row { margin: -2px 0 16px; font-size: 13px; }
-.reg-tip {
-  margin: -2px 0 16px;
-  padding: 10px 12px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--ink-soft);
-  background: rgba(255, 226, 176, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 12px;
-}
+.login-tabs :deep(.el-tabs__header) { margin-bottom: var(--spacing-16); }
+.remember-row { margin: -2px 0 var(--spacing-16); font-size: var(--text-body); }
+.reg-tip { margin: -2px 0 var(--spacing-16); padding: 10px var(--spacing-12); font-size: var(--text-label); line-height: 1.6; color: var(--ink-soft); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.08); border-radius: var(--r-sm); }
 </style>

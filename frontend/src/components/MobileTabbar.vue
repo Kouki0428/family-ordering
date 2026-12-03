@@ -1,5 +1,5 @@
 <template>
-  <nav class="tabbar">
+  <nav class="tabbar liquid-glass">
     <button class="tab" :class="{ active: active === 'order' }" @click="go('/order')"><span class="ic">🍽️</span>报餐</button>
     <button class="tab" :class="{ active: active === 'kitchen' }" @click="go('/kitchen')"><span class="ic">🍳</span>后厨</button>
     <button class="tab" v-if="isAdmin" :class="{ active: active === 'admin' }" @click="go('/admin')"><span class="ic">⚙️</span>管理</button>

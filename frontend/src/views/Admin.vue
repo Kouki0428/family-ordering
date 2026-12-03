@@ -203,8 +203,8 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 </script>
 
 <style scoped>
-.tab-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tab-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); }
 .tab-head .panel-title { margin-bottom: 8px; }
-.admin-tabs :deep(.el-tabs__header) { margin-bottom: 18px; }
-.tip { margin: 12px 0 0; padding: 10px 12px; font-size: 12px; color: var(--ink-soft); background: rgba(255,255,255,0.45); border: 1px solid rgba(255,255,255,0.75); border-radius: 12px; }
+.admin-tabs :deep(.el-tabs__header) { margin-bottom: var(--spacing-16); }
+.tip { margin: var(--spacing-12) 0 0; padding: 10px var(--spacing-12); font-size: var(--text-label); color: var(--ink-soft); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.08); border-radius: var(--r-sm); }
 </style>

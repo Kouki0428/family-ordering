@@ -71,16 +71,16 @@ const uploadRequest = async (options: any) => {
 
 <style scoped>
 .image-upload { width: 100%; }
-.upload-row { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
+.upload-row { display: flex; gap: var(--spacing-12); align-items: flex-start; margin-bottom: var(--spacing-8); }
 .preview {
   width: 92px; height: 68px; flex: 0 0 92px;
-  border-radius: 10px; overflow: hidden;
-  border: 1px solid rgba(0,0,0,.08);
-  background: rgba(255,255,255,.45);
+  border-radius: var(--r-sm); overflow: hidden;
+  border: 1px solid rgba(37,65,74,0.1);
+  background: var(--color-glass-mist);
   display: flex; align-items: center; justify-content: center;
-  color: #9b917f; font-size: 11px;
+  color: var(--ink-faint); font-size: 11px;
 }
 .preview img { width: 100%; height: 100%; object-fit: cover; }
 .upload-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.hint { color: #9b917f; font-size: 11px; }
+.hint { color: var(--ink-faint); font-size: 11px; }
 </style>

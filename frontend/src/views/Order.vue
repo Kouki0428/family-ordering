@@ -14,7 +14,7 @@
       <!-- 餐段 -->
       <div class="panel glass glass-lip">
         <h2 class="panel-title">选择餐段</h2>
-        <div class="segment">
+        <div class="segment liquid-glass">
           <button v-for="m in meals" :key="m.value" :class="{ active: selectedMealType === m.value }" @click="selectMeal(m.value)">{{ m.icon }} {{ m.label }}</button>
         </div>
       </div>
@@ -66,7 +66,7 @@
       </div>
 
       <!-- 吸底购物车 -->
-      <div v-if="cart.length" class="cart-bar" @click="cartVisible = true">
+      <div v-if="cart.length" class="cart-bar liquid-glass" @click="cartVisible = true">
         <div class="cart-summary">
           <strong>已选 {{ cartCount }} 份 · {{ cart.length }} 道菜</strong>
           <span>{{ cart.map(i => `${i.name}×${i.quantity}·${assigneeLabel(i)}`).join('，') }}</span>
@@ -273,43 +273,39 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.claim-banner { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 18px; cursor: pointer; border-color: rgba(242,163,60,0.5); }
-.claim-icon { font-size: 24px; }
-.claim-banner strong { font-size: 14px; color: var(--warm-deep); }
-.claim-banner p { margin: 3px 0 0; font-size: 12px; color: var(--ink-soft); }
-.claim-arrow { margin-left: auto; font-size: 24px; color: var(--ink-faint); }
-.checkout-time { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,0.42); border: 1px solid rgba(255,255,255,0.7); }
-.category-filter { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-.category-filter button { border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.66); color: var(--ink-soft); padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 12px; cursor: pointer; }
-.category-filter button.active { color: var(--warm-deep); background: rgba(255,226,176,0.72); font-weight: 600; border-color: rgba(242,163,60,0.5); }
-.time-label { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
-.time-quick { display: flex; gap: 6px; flex-wrap: wrap; }
-.time-quick button { border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.66); color: var(--ink-soft); padding: 6px 10px; border-radius: 12px; font: inherit; font-size: 12px; cursor: pointer; }
-.time-quick button.active { color: var(--warm-deep); background: rgba(255,226,176,0.72); font-weight: 600; }
+.claim-banner { display: flex; align-items: center; gap: var(--spacing-16); padding: var(--spacing-16); margin-bottom: var(--spacing-16); cursor: pointer; border-color: rgba(85,123,121,0.4); }
+.claim-icon { font-size: 22px; }
+.claim-banner strong { font-size: var(--text-body); color: var(--color-focus); }
+.claim-banner p { margin: 3px 0 0; font-size: var(--text-label); color: var(--ink-soft); }
+.claim-arrow { margin-left: auto; font-size: 22px; color: var(--ink-faint); }
+.checkout-time { display: flex; align-items: center; gap: var(--spacing-8); flex-wrap: wrap; padding: var(--spacing-8) var(--spacing-12); border-radius: var(--r-sm); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.08); }
+.category-filter { margin-bottom: var(--spacing-16); }
+.time-label { font-size: var(--text-body); color: var(--ink-soft); white-space: nowrap; }
+.time-quick button { padding: var(--spacing-8) var(--spacing-12); min-height: 40px; }
 .time-picker { width: 112px; }
-.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin-bottom: var(--spacing-16); }
 .panel-head .panel-title { margin-bottom: 0; }
 .dish { cursor: pointer; }
-.dish-add-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 188px; color: var(--ink-soft); font-size: 13px; border: 1px dashed rgba(242,163,60,0.6); background: rgba(255,255,255,0.4); }
-.dish-add-card .plus { font-size: 34px; color: var(--warm-deep); line-height: 1; }
-.my-order-list { display: grid; gap: 12px; }
-.my-order { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,0.42); border: 1px solid rgba(255,255,255,0.7); }
-.my-order-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.my-order-time { font-size: 12px; color: var(--ink-faint); }
+.dish-add-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 188px; color: var(--ink-soft); font-size: var(--text-body); border: 1px dashed rgba(85,123,121,0.5); background: transparent; }
+.dish-add-card .plus { font-size: 34px; color: var(--color-focus); line-height: 1; }
+.my-order-list { display: grid; gap: var(--spacing-12); }
+.my-order { padding: var(--spacing-12) var(--spacing-16); border-radius: var(--r-md); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.06); }
+.my-order-head { display: flex; align-items: center; gap: var(--spacing-8); margin-bottom: var(--spacing-8); }
+.my-order-time { font-size: var(--text-label); color: var(--ink-faint); }
 .cancel-btn { margin-left: auto; padding: 3px 6px; }
-.my-order-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
-.my-order-item .assignee { margin-left: auto; font-size: 12px; color: var(--ink-faint); }
-.zone-tag { padding: 3px 9px; border-radius: 999px; font-size: 11px; background: rgba(255,255,255,0.7); }
-.zone-tag.warm { color: #9a6412; background: rgba(255,226,176,0.8); }
-.zone-tag.teal { color: #176e66; background: rgba(190,240,232,0.8); }
-.zone-tag.coral { color: #a23f46; background: rgba(255,214,216,0.8); }
-.cart-line { padding: 12px 0; border-bottom: 1px solid rgba(120,135,160,0.14); }
+.my-order-item { display: flex; align-items: center; gap: var(--spacing-8); padding: 4px 0; font-size: var(--text-body); }
+.my-order-item .assignee { margin-left: auto; font-size: var(--text-label); color: var(--ink-faint); }
+.zone-tag { padding: 3px 9px; border-radius: var(--radius-buttons-and-navigation); font-size: 11px; background: rgba(255,255,255,0.8); }
+.zone-tag.warm { color: #6B4A1B; background: rgba(244,236,219,0.94); }
+.zone-tag.teal { color: #1F5B56; background: rgba(222,239,235,0.94); }
+.zone-tag.coral { color: #8B3F3F; background: rgba(247,232,232,0.94); }
+.cart-line { padding: var(--spacing-12) 0; border-bottom: 1px solid rgba(37,65,74,0.1); }
 .cart-line-top { display: flex; justify-content: space-between; align-items: center; }
-.qty { color: var(--warm-deep); }
-.qty-ctrl { display: flex; gap: 6px; }
-.assignee-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
-.cart-footer { position: sticky; bottom: 0; margin-top: 18px; padding: 14px 0; display: flex; flex-direction: column; gap: 10px; background: rgba(246,248,252,0.92); backdrop-filter: blur(14px); }
-.claim-list { display: grid; gap: 12px; }
-.claim-card { padding: 14px; border-radius: 14px; background: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.8); }
-.claim-card p { margin: 6px 0 12px; font-size: 12px; color: var(--ink-soft); }
+.qty { color: var(--color-focus); }
+.qty-ctrl { display: flex; gap: var(--spacing-8); }
+.assignee-row { display: flex; align-items: center; gap: var(--spacing-8); margin-top: 10px; font-size: var(--text-label); color: var(--ink-soft); }
+.cart-footer { position: sticky; bottom: 0; margin-top: var(--spacing-16); padding: var(--spacing-16) 0; display: flex; flex-direction: column; gap: 10px; background: var(--surface-solid-content); }
+.claim-list { display: grid; gap: var(--spacing-12); }
+.claim-card { padding: var(--spacing-16); border-radius: var(--r-md); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.06); }
+.claim-card p { margin: 6px 0 var(--spacing-12); font-size: var(--text-label); color: var(--ink-soft); }
 </style>
