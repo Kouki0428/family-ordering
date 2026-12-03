@@ -45,7 +45,7 @@ const open = ref(false)
 </script>
 
 <style scoped>
-.nb-root { position: fixed; top: 12px; left: 12px; z-index: 2500; }
+.nb-root { position: fixed; top: calc(8px + var(--safe-top)); left: 12px; z-index: 2500; }
 .nb-bell {
   position: relative; width: 42px; height: 42px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -63,8 +63,23 @@ const open = ref(false)
 .nb-panel {
   position: absolute; top: 50px; left: 0; width: min(360px, calc(100vw - 24px));
   max-height: min(70vh, 520px); overflow-y: auto;
-  padding: var(--spacing-16); border-radius: var(--r-md);
+  padding: var(--spacing-16); border-radius: var(--radius-cards);
   color: var(--ink);
+  /* 液态玻璃外框：半透明填充 + 边缘折射高光 + 背景模糊 */
+  background: linear-gradient(160deg, rgb(255 255 255 / 78%), rgb(228 239 235 / 86%));
+  border: 1px solid rgb(255 255 255 / 92%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 98%),
+    inset 0 -1px 0 rgb(37 65 74 / 10%),
+    0 18px 48px -16px rgb(8 24 38 / 32%);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+}
+/* 顶缘定向高光：液态玻璃的厚度标志 */
+.nb-panel::before {
+  content: ''; position: absolute; left: 8%; right: 8%; top: 0; height: 1px;
+  border-radius: inherit; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.95) 25%, rgba(255,255,255,0.4) 70%, transparent);
 }
 .nb-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--spacing-12); }
 .nb-head strong { font-size: var(--text-body); }
