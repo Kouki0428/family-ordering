@@ -217,6 +217,51 @@ export const offlineSave = (url: string, data: any) => {
   try { storeSet(cachePathKey({ url }), JSON.stringify(data)) } catch { /* 忽略 */ }
 }
 
+// ---- 菜单专用：跨餐段累积缓存 ----
+// 接口快照键只有一份，报餐页按餐段加载时会互相覆盖，断网后只剩最后加载餐段的几道菜。
+// 这里单独维护一个按 id 去重的全量菜单缓存，读取时再按餐段筛选。
+const MENU_ALL_KEY = 'offline:menus:all'
+
+/** 把某次加载的菜单并入全量缓存；replace=true 用于管理页拿到的完整列表 */
+export function offlineMergeMenus(items: any[], replace = false) {
+  try {
+    const existing = offlineSnapshot(MENU_ALL_KEY)
+    if (replace || !Array.isArray(existing)) {
+      storeSet(MENU_ALL_KEY, JSON.stringify(items || []))
+      return items || []
+    }
+    const map = new Map<any, any>()
+    for (const m of existing) if (m?.id != null) map.set(m.id, m)
+    for (const m of items || []) if (m?.id != null) map.set(m.id, m)
+    const merged = Array.from(map.values())
+    storeSet(MENU_ALL_KEY, JSON.stringify(merged))
+    return merged
+  } catch {
+    return items || []
+  }
+}
+
+/** 读取全量菜单缓存（含下架菜），供管理页使用 */
+export function offlineAllMenus() {
+  try {
+    const all = offlineSnapshot(MENU_ALL_KEY)
+    return Array.isArray(all) ? all : null
+  } catch {
+    return null
+  }
+}
+
+/** 从全量缓存取某个餐段的可售菜品；无缓存时返回 null 让调用方回退接口快照 */
+export function offlineMenusForMeal(mealType?: string) {
+  try {
+    const all = offlineSnapshot(MENU_ALL_KEY)
+    if (!Array.isArray(all)) return null
+    return all.filter((m: any) => (!mealType || m.meal_type === mealType) && m.is_available !== false)
+  } catch {
+    return null
+  }
+}
+
 // WebSocket 连接
 export function createWebSocket(): WebSocket {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'

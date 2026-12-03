@@ -195,7 +195,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { menuApi, orderApi, usersApi, offlineSnapshot, offlineSave, reportError } from '../api'
+import { menuApi, orderApi, usersApi, offlineSnapshot, offlineSave, offlineMenusForMeal, offlineMergeMenus, reportError } from '../api'
 import { useWebSocket, showNotification, onlineUsers, wsConnected } from '../composables/useWebSocket'
 import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
@@ -279,9 +279,15 @@ const hydrateFromCache = (url: string, target: { value: any }) => {
   const cached = offlineSnapshot(url)
   if (Array.isArray(cached)) target.value = cached
 }
+// 菜单优先从跨餐段累积缓存按当前餐段筛选，避免只拿到最后加载餐段的几道菜
+const hydrateMenus = () => {
+  const cached = offlineMenusForMeal(selectedMealType.value)
+  if (Array.isArray(cached)) menus.value = cached
+  else hydrateFromCache('/api/menus/', menus)
+}
 // 前台断网时立即用缓存重新填满，避免刷新请求把界面数据带走
 const hydrateAllFromCache = () => {
-  hydrateFromCache('/api/menus/', menus)
+  hydrateMenus()
   hydrateFromCache('/api/orders/mine', myOrders)
   hydrateFromCache('/api/orders/to-claim', toClaimOrders)
   hydrateFromCache('/api/users/simple', members)
@@ -291,10 +297,11 @@ const handleOffline = () => hydrateAllFromCache()
 watch(nasReachable, (ok) => { if (!ok) hydrateAllFromCache() })
 
 const loadMenus = async () => {
-  hydrateFromCache('/api/menus/', menus)
+  hydrateMenus()
   try {
     const list = await menuApi.list(selectedMealType.value)
     menus.value = list
+    offlineMergeMenus(list)
     offlineSave('/api/menus/', list)
     // 切餐段后旧分类可能不存在，重置为「全部」，避免胶囊在失效项与首项之间来回抽动
     const cats = ['全部', ...Array.from(new Set((list || []).map((m: any) => m.category).filter(Boolean)))]

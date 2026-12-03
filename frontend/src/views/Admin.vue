@@ -148,7 +148,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { menuApi, orderApi, authApi, usersApi, settingsApi, offlineSnapshot, offlineSave, reportError } from '../api'
+import { menuApi, orderApi, authApi, usersApi, settingsApi, offlineSnapshot, offlineSave, offlineAllMenus, offlineMergeMenus, reportError } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
@@ -202,12 +202,19 @@ const filteredMenus = computed(() => menus.value.filter((m: any) => {
 const resetMenuFilters = () => { menuKeyword.value = ''; menuCategory.value = ''; menuMealType.value = ''; menuAvailable.value = '' }
 
 const loadMenus = async () => {
-  const cached = offlineSnapshot('/api/menus/')
-  if (Array.isArray(cached)) menus.value = cached
+  // 管理页看全量：用不带餐段筛选的累积缓存，避免只显示某餐段的几道菜
+  const cached = offlineAllMenus()
+  if (Array.isArray(cached) && cached.length) menus.value = cached
+  else {
+    const snap = offlineSnapshot('/api/menus/')
+    if (Array.isArray(snap)) menus.value = snap
+  }
   try {
     const list = await menuApi.list(undefined, true)
     menus.value = list
     offlineSave('/api/menus/', list)
+    // 管理页拿到的是完整列表，直接替换累积缓存（同步删除结果）
+    offlineMergeMenus(list, true)
   } catch { markNasOffline(); /* 断网时保留缓存 */ }
 }
 const loadOrders = async () => {
@@ -230,7 +237,8 @@ const loadUsers = async () => {
 }
 watch(nasReachable, (ok) => {
   if (ok) return
-  const m = offlineSnapshot('/api/menus/'); if (Array.isArray(m)) menus.value = m
+  const m = offlineAllMenus(); if (Array.isArray(m) && m.length) menus.value = m
+  else { const s = offlineSnapshot('/api/menus/'); if (Array.isArray(s)) menus.value = s }
   const o = offlineSnapshot('/api/orders/all'); if (Array.isArray(o)) orders.value = o
   const u = offlineSnapshot('/api/users/'); if (Array.isArray(u)) users.value = u
 })
