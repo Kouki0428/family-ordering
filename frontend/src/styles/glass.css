@@ -119,9 +119,9 @@ body::before {
     radial-gradient(34% 30% at 95% 6%, rgba(37,65,74,0.16), transparent 64%),
     radial-gradient(44% 36% at 82% 98%, rgba(85,123,121,0.18), transparent 66%),
     radial-gradient(30% 26% at 40% 60%, rgba(255,255,255,0.75), transparent 70%),
-    repeating-linear-gradient(0deg, transparent 0 59px, rgba(37,65,74,0.14) 59px 60px),
-    repeating-linear-gradient(90deg, transparent 0 59px, rgba(37,65,74,0.14) 59px 60px),
-    repeating-linear-gradient(135deg, transparent 0 118px, rgba(85,123,121,0.09) 118px 120px);
+    repeating-linear-gradient(0deg, transparent 0 59px, rgba(37,65,74,0.13) 59px 60px),
+    repeating-linear-gradient(90deg, transparent 0 59px, rgba(37,65,74,0.13) 59px 60px),
+    repeating-linear-gradient(135deg, transparent 0 118px, rgba(85,123,121,0.08) 118px 120px);
 }
 
 /*
@@ -145,72 +145,10 @@ body::before {
   mask-composite: exclude;
 }
 @supports (filter: url('#lg-refract')) {
-  .liquid-refract { opacity: 1; }
+  .liquid-refract { opacity: 0.85; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .liquid-refract { display: none; }
-}
-
-/*
-  所有玻璃表面共用的真折射边带（挂在 ::before 上，复用已被假边带占用的伪元素）。
-  边缘带 padding 越大，可见的弯折越宽；filter 用对应形状的法线场。
-*/
-.panel::before,
-.dish::before,
-.order-card::before,
-.zone-head::before,
-.login-card::before,
-.table-wrap::before,
-.liquid-glass::before,
-.capsule-rail::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  padding: var(--liquid-edge, 18px);
-  background: var(--scene-bg) fixed;
-  filter: url(#lg-refract);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  opacity: 0;
-}
-@supports (filter: url('#lg-refract')) {
-  .panel::before,
-  .dish::before,
-  .order-card::before,
-  .zone-head::before,
-  .login-card::before,
-  .table-wrap::before,
-  .liquid-glass::before,
-  .capsule-rail::before { opacity: 1; }
-}
-/* 各表面按自身形状选折射场：胶囊用扁场，卡片用宽圆角矩形场 */
-.capsule-rail.capsule-block::before { filter: url(#lg-refract-dock); padding: 14px; }
-.capsule-rail:not(.capsule-block)::before { filter: url(#lg-refract-soft); padding: 12px; }
-.dish::before { padding: 10px; opacity: 0.7; }
-.capsule-thumb::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  padding: 8px;
-  background: var(--scene-bg) fixed;
-  filter: url(#lg-refract-thumb);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-}
-@media (prefers-reduced-transparency: reduce) {
-  .panel::before, .dish::before, .order-card::before, .zone-head::before,
-  .login-card::before, .table-wrap::before, .liquid-glass::before,
-  .capsule-rail::before, .capsule-thumb::before { display: none; }
 }
 
 .glass-page {
@@ -242,6 +180,31 @@ body::before {
   -webkit-backdrop-filter: blur(14px) saturate(150%);
   position: relative;
   isolation: isolate;
+}
+
+/* 卡片曲面边带：内侧高光 + 外侧暗边，模拟背景在边缘弯折 */
+.panel::before,
+.dish::before,
+.order-card::before,
+.zone-head::before,
+.login-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  padding: 1px;
+  background: linear-gradient(145deg,
+    rgba(255,255,255,0.95) 0%,
+    rgba(228,239,235,0.5) 18%,
+    rgba(255,255,255,0.05) 42%,
+    rgba(37,65,74,0.04) 72%,
+    rgba(85,123,121,0.16) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
 
 /* 卡片上缘一像素定向高光 */
@@ -279,6 +242,22 @@ body::before {
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: blur(14px) saturate(150%);
   isolation: isolate;
+}
+/* 曲面边缘折射带：中心平坦，仅在 8–24px 边带做可见位移 */
+.liquid-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  padding: var(--liquid-edge, 16px);
+  background: linear-gradient(150deg, rgba(37,65,74,0.12), rgba(228,239,235,0.18) 45%, rgba(37,65,74,0.10));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.9;
 }
 /* 一像素定向高光 */
 .liquid-glass::after {
@@ -571,15 +550,7 @@ body::before {
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.9);
   transition: transform 110ms ease, box-shadow 160ms ease;
 }
-/* 主按钮：着色玻璃——半透明墨绿 + 内高光，保留白字对比 */
-.el-button--primary {
-  background: linear-gradient(160deg, rgba(85,123,121,0.92), rgba(60,110,105,0.96)) !important;
-  border-color: rgba(255,255,255,0.4) !important;
-  color: #fff;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), inset 0 -1px 0 rgba(20,38,46,0.18), 0 6px 16px rgba(85,123,121,0.24);
-  backdrop-filter: blur(8px) saturate(150%);
-  -webkit-backdrop-filter: blur(8px) saturate(150%);
-}
+.el-button--primary { background: var(--color-focus); border-color: var(--color-focus); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 6px 16px rgba(85,123,121,0.26); }
 .el-button--success { background: var(--teal); border-color: var(--teal); color: #fff; }
 .el-button--danger { background: var(--coral); border-color: var(--coral); color: #fff; }
 .el-button.is-text { background: transparent; border-color: transparent; box-shadow: none; }
@@ -599,12 +570,9 @@ body::before {
 .el-table th.el-table__cell { background: rgba(228,239,235,0.5) !important; color: var(--ink-soft); }
 .el-table tr, .el-table td.el-table__cell { background: transparent !important; border-color: rgba(37,65,74,0.1) !important; }
 .el-dialog, .el-drawer {
-  background: rgba(250,252,250,0.9) !important;
-  border: 1px solid rgba(255,255,255,0.9);
+  background: var(--surface-solid-content) !important;
+  border: 1px solid rgba(255,255,255,0.85);
   border-radius: var(--radius-menus-and-sheets) !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), 0 20px 60px -20px rgba(19,37,41,0.28);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
 }
 .el-notification, .el-message { border-radius: var(--radius-cards); border: 1px solid rgba(255,255,255,0.85); }
 .el-tag { border-radius: var(--radius-buttons-and-navigation); }
