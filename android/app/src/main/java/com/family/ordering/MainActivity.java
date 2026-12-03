@@ -37,6 +37,11 @@ public final class MainActivity extends AppCompatActivity {
         webView = findViewById(R.id.webview);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
+        // 禁用双指/双击缩放与系统字体放大，避免页面被放大后需要横竖滑动才能看到内容
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setTextZoom(100);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);

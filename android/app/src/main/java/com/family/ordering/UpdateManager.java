@@ -25,6 +25,9 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 
 public final class UpdateManager {
+    private static final String PREF_UPDATE = "family_ordering_update";
+    private static final String KEY_BUNDLED_HASH = "bundled_hash";
+
     public interface Callback {
         void onDone(boolean changed, String message);
     }
@@ -49,6 +52,18 @@ public final class UpdateManager {
         File root = webRoot(context);
         File next = new File(root, "new");
         File current = currentDir(context);
+
+        // APK 升级后，上次安装遗留的 new/current 都比内置资源旧，必须丢弃，
+        // 否则新 APK 会先切回旧前端，导致刚修好的功能看起来没生效。
+        android.content.SharedPreferences prefs =
+                context.getSharedPreferences(PREF_UPDATE, Context.MODE_PRIVATE);
+        String bundled = readAssetsHash(context);
+        String seen = prefs.getString(KEY_BUNDLED_HASH, "");
+        if (!bundled.isEmpty() && !bundled.equals(seen)) {
+            deleteRecursive(next);
+            deleteRecursive(current);
+            prefs.edit().putString(KEY_BUNDLED_HASH, bundled).apply();
+        }
 
         // 启动时切换：此时 WebView 还没加载 current，rename 不会造成白屏
         if (new File(next, "index.html").exists()) {
@@ -141,6 +156,16 @@ public final class UpdateManager {
     private static String readHash(File file) {
         if (!file.exists()) return "";
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
+            return new JSONObject(reader.readLine()).optString("hash", "");
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    /** 读取 APK 内置 version.json 的 hash，用于识别 APK 升级 */
+    private static String readAssetsHash(Context context) {
+        try (InputStream in = context.getAssets().open("public/version.json");
+             BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             return new JSONObject(reader.readLine()).optString("hash", "");
         } catch (Exception ignored) {
             return "";
