@@ -49,15 +49,16 @@
           <h2 class="panel-title">{{ selectedMealType }}菜单 <span class="hint">点 + 加入，点菜品可编辑</span></h2>
           <el-button size="small" type="primary" @click="openAdd">+ 新增菜品</el-button>
         </div>
+        <div class="filter-capsule-wrap">
         <LiquidCapsule
           class="filter-capsule"
           tone="light"
-          :fit="!categoryWrap"
-          :wrap="categoryWrap"
+          wrap
           :options="categoryOptions"
           :model-value="selectedCategory"
           @update:model-value="selectedCategory = $event as string"
         />
+        </div>
         <div class="menu-grid">
           <div v-for="menu in filteredMenus" :key="menu.id" class="dish" :class="{ 'dish-noimg': !resolveAssetUrl(menu.image_url) }" @click="openEdit(menu)">
             <div v-if="resolveAssetUrl(menu.image_url)" class="dish-media"><img :src="resolveAssetUrl(menu.image_url)" :alt="menu.name" /></div>
@@ -255,8 +256,6 @@ const timeOptions = computed(() => quickTimes.map(t => ({ value: t, label: t }))
 const selectedCategory = ref('全部')
 const categoryFilters = computed(() => ['全部', ...Array.from(new Set(menus.value.map(m => m.category).filter(Boolean)))])
 const categoryOptions = computed(() => categoryFilters.value.map(c => ({ value: c, label: c })))
-// 分类过多时换行显示，避免挤在一起
-const categoryWrap = computed(() => categoryFilters.value.length > 6)
 const filteredMenus = computed(() => selectedCategory.value === '全部'
   ? menus.value
   : menus.value.filter(m => m.category === selectedCategory.value))
@@ -476,6 +475,7 @@ onUnmounted(() => {
 .claim-card p { margin: 6px 0 var(--spacing-12); font-size: var(--text-label); color: var(--ink-soft); }
 /* 顶部胶囊栏 */
 .top-capsules { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin-bottom: var(--spacing-16); }
+.filter-capsule-wrap { width: 100%; }
 .top-capsule { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: var(--radius-buttons-and-navigation); border: 1px solid var(--glass-hi); background: var(--color-glass-mist); color: var(--ink); font-size: var(--text-label); cursor: pointer; transition: transform .15s; }
 .top-capsule:active { transform: scale(.97); }
 .cap-emoji { font-size: 14px; }

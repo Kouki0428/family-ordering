@@ -345,8 +345,20 @@ body::before {
 .capsule-rail.capsule-fit { display: flex; width: 100%; }
 .capsule-rail.capsule-fit .capsule-item { flex: 1 1 0; min-width: 0; }
 /* 换行模式：分类过多时自动折行，滑块改为跟随目标行的 Y 坐标 */
-.capsule-rail.capsule-wrap { flex-wrap: wrap; overflow-x: visible; width: 100%; border-radius: var(--radius-cards); }
-.capsule-rail.capsule-wrap .capsule-item { flex: 0 0 auto; }
+/* 换行模式：容器圆角保持单行时的高度/2（按钮 44px -> 22px）；胶囊等宽 + 放不下自动换行 */
+.capsule-rail.capsule-wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  width: 100%;
+  border-radius: 22px;
+  justify-content: center;
+  --wrap-capsule-min: 88px;
+}
+.capsule-rail.capsule-wrap .capsule-item {
+  /* basis=最小宽度，可增长：同排等宽且撑满，放不下就换行 */
+  flex: 1 0 var(--wrap-capsule-min);
+  min-width: var(--wrap-capsule-min);
+}
 
 /* dock：浅色液态玻璃——低填充让背景透出，SDF 折射在边缘弯折，细高光勾出厚度 */
 .capsule-rail.capsule-dark {
