@@ -1,5 +1,6 @@
 <template>
   <nav class="tabbar" aria-label="主导航">
+    <span class="liquid-refract" aria-hidden="true" />
     <LiquidCapsule
       tone="dark"
       block

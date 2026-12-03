@@ -1,65 +1,72 @@
 /**
- * 真正的液态玻璃：基于 SDF 的位移贴图 + feDisplacementMap 作用于 backdrop-filter。
+ * 真正的液态玻璃：按元素宽高比生成的胶囊法线位移场 + feDisplacementMap 作用于 backdrop-filter。
  * 参考实现：
  *   - shuding/liquid-glass   圆角矩形 SDF → canvas 位移贴图 → feImage
- *   - rdev/liquid-glass-react RGB 三通道位移做色散、边缘遮罩
+ *   - rdev/liquid-glass-react 边缘位移 + 弹性
  *   - 9und30/glassy-liquid   表面分级 + 降级策略
  *
- * 位移贴图在启动时生成一次并内联为 dataURL，运行时零依赖、零网络请求。
- * 中心位移为 0（中性灰），只有圆角边缘弯折——这正是 Apple 液态玻璃的光学特征。
+ * 关键修正：位移贴图只编码「方向」（R/G 通道的相对偏移），位移幅度由 feDisplacementMap
+ * 的 scale 以像素为单位控制。旧实现把采样点压向中心、且用正方形贴图拉伸到扁长 dock，
+ * 导致网格线错位/锯齿、折射不像胶囊。新实现用胶囊 SDF 的法线，边缘沿法线折射、中心平坦。
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const XLINK_NS = 'http://www.w3.org/1999/xlink'
-const MAP_SIZE = 144
+const MAP_SIZE = 160
 
+function clamp01(t: number): number { return Math.max(0, Math.min(1, t)) }
 function smoothStep(a: number, b: number, t: number): number {
-  t = Math.max(0, Math.min(1, (t - a) / (b - a)))
+  t = clamp01((t - a) / (b - a))
   return t * t * (3 - 2 * t)
 }
 
+/** 胶囊（圆角矩形）有符号距离场，值 <0 在内部、0 在边界 */
 function roundedRectSDF(x: number, y: number, w: number, h: number, r: number): number {
   const qx = Math.abs(x) - w + r
   const qy = Math.abs(y) - h + r
-  return Math.min(Math.max(qx, qy), 0)
-    + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - r
+  return Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - r
 }
 
-/** 生成圆角矩形折射位移贴图：边缘向中心弯折，中心保持平坦 */
-function generateDisplacementMap(size = MAP_SIZE, radius = 0.46): string {
+/**
+ * 生成胶囊法线位移场贴图。
+ * @param aspect 元素宽高比（用于让 SDF 形状与元素一致，避免拉伸失真）
+ * @param radiusRatio 圆角占高度一半的比例，1 = 全胶囊（两端半圆）
+ * @param bandWidth 边缘折射带占半高的比例
+ */
+function generateNormalMap(aspect: number, radiusRatio = 1, bandWidth = 0.28): string {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
+  canvas.width = canvas.height = MAP_SIZE
   const ctx = canvas.getContext('2d')
   if (!ctx) return ''
-  const image = ctx.createImageData(size, size)
+  const image = ctx.createImageData(MAP_SIZE, MAP_SIZE)
 
-  const raw: number[] = []
-  let max = 0
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const ix = x / size - 0.5
-      const iy = y / size - 0.5
-      // 边缘带越强，背景被拉伸得越多；中心平坦不折射
-      const edge = roundedRectSDF(ix, iy, 0.34, 0.34, radius)
-      const bent = smoothStep(0.42, -0.04, edge)
-      const scaled = smoothStep(0, 1, bent)
-      const dx = (ix * scaled + 0.5) * size - x
-      const dy = (iy * scaled + 0.5) * size - y
-      max = Math.max(max, Math.abs(dx), Math.abs(dy))
-      raw.push(dx, dy)
+  const halfW = aspect / 2
+  const halfH = 0.5
+  const radius = halfH * radiusRatio
+
+  const sdf = (px: number, py: number) => roundedRectSDF(px, py, halfW, halfH, radius)
+
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) {
+      // 归一化到元素坐标系；x 按宽高比缩放，SDF 形状与元素一致
+      const px = ((x + 0.5) / MAP_SIZE - 0.5) * aspect
+      const py = (y + 0.5) / MAP_SIZE - 0.5
+      const d = sdf(px, py)
+
+      // 边缘带内强度 0→1（从内向外），带外为 1；中心平坦
+      const intensity = smoothStep(-halfH * bandWidth, 0, d)
+      // SDF 数值梯度即外法线；位移沿法线方向，让背景在边缘被「推弯」
+      const eps = 0.002
+      const nx = sdf(px + eps, py) - sdf(px - eps, py)
+      const ny = sdf(px, py + eps) - sdf(px, py - eps)
+      const len = Math.hypot(nx, ny) || 1
+
+      const i = (y * MAP_SIZE + x) * 4
+      image.data[i] = 127.5 + (nx / len) * intensity * 127.5
+      image.data[i + 1] = 127.5 + (ny / len) * intensity * 127.5
+      image.data[i + 2] = 128
+      image.data[i + 3] = 255
     }
-  }
-  max = Math.max(1, max * 0.5)
-
-  let k = 0
-  for (let i = 0; i < image.data.length; i += 4) {
-    const dx = raw[k++] / max
-    const dy = raw[k++] / max
-    // 128 为中性（不位移）；RGB 都用同一张图，feDisplacementMap 取 R/G
-    image.data[i] = 127.5 + dx * 127.5
-    image.data[i + 1] = 127.5 + dy * 127.5
-    image.data[i + 2] = 127.5 + dy * 127.5
-    image.data[i + 3] = 255
   }
   ctx.putImageData(image, 0, 0)
   return canvas.toDataURL('image/png')
@@ -70,16 +77,16 @@ function el<K extends keyof SVGElementTagNameMap>(tag: K): SVGElementTagNameMap[
 }
 
 /**
- * 构造一个折射滤镜：三通道分别位移，产生真实边缘折射 + 轻微色散。
- * @param scale 位移强度（像素），越大边缘弯折越明显
+ * 构造折射滤镜。scale 为边缘最大位移像素，需与元素尺寸匹配：
+ * 过大（>30px）会把网格线拉扯错位；胶囊/dock 用 12~16px 更自然。
  */
 function buildFilter(id: string, mapUrl: string, scale: number): SVGFilterElement {
   const filter = el('filter')
   filter.setAttribute('id', id)
-  filter.setAttribute('x', '-12%')
-  filter.setAttribute('y', '-12%')
-  filter.setAttribute('width', '124%')
-  filter.setAttribute('height', '124%')
+  filter.setAttribute('x', '-10%')
+  filter.setAttribute('y', '-10%')
+  filter.setAttribute('width', '120%')
+  filter.setAttribute('height', '120%')
   filter.setAttribute('color-interpolation-filters', 'sRGB')
 
   const image = el('feImage')
@@ -93,8 +100,6 @@ function buildFilter(id: string, mapUrl: string, scale: number): SVGFilterElemen
   image.setAttribute('href', mapUrl)
   filter.appendChild(image)
 
-  // 单次位移即可产生真实边缘折射。三通道 feBlend(screen) 合成在浅色背景下
-  // 会把 alpha 叠成灰色（实测新增菜品卡变深灰），故不在生产路径使用。
   const disp = el('feDisplacementMap')
   disp.setAttribute('in', 'SourceGraphic')
   disp.setAttribute('in2', 'MAP')
@@ -119,11 +124,16 @@ export function installLiquidGlass(): void {
   svg.style.cssText = 'position:absolute;pointer-events:none;overflow:hidden'
   const defs = el('defs')
 
-  const mapUrl = generateDisplacementMap()
-  // 卡片/面板：明显折射；胶囊/dock：柔和折射；选中滑块：极轻折射
-  defs.appendChild(buildFilter('lg-refract', mapUrl, 56))
-  defs.appendChild(buildFilter('lg-refract-soft', mapUrl, 36))
-  defs.appendChild(buildFilter('lg-refract-thumb', mapUrl, 18))
+  // 各自按目标形状生成法线场：dock 用扁长胶囊，卡片用宽圆角矩形，滑块用小胶囊
+  const dockMap = generateNormalMap(7.4, 1, 0.34)
+  const softMap = generateNormalMap(3.2, 1, 0.32)
+  const cardMap = generateNormalMap(3.6, 0.34, 0.16)
+  const thumbMap = generateNormalMap(2.4, 1, 0.34)
+
+  defs.appendChild(buildFilter('lg-refract', cardMap, 14))
+  defs.appendChild(buildFilter('lg-refract-soft', softMap, 12))
+  defs.appendChild(buildFilter('lg-refract-dock', dockMap, 12))
+  defs.appendChild(buildFilter('lg-refract-thumb', thumbMap, 8))
   svg.appendChild(defs)
   document.body.appendChild(svg)
 }
