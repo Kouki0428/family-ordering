@@ -31,26 +31,11 @@
         <span class="claim-arrow">›</span>
       </div>
 
-      <!-- 餐段与时间 -->
+      <!-- 餐段 -->
       <div class="panel glass glass-lip">
         <h2 class="panel-title">选择餐段</h2>
         <div class="segment">
           <button v-for="m in meals" :key="m.value" :class="{ active: selectedMealType === m.value }" @click="selectMeal(m.value)">{{ m.icon }} {{ m.label }}</button>
-        </div>
-        <div class="time-row">
-          <span class="time-label">用餐时间</span>
-          <div class="time-quick">
-            <button v-for="t in quickTimes" :key="t" :class="{ active: selectedMealTime === t }" @click="selectedMealTime = t">{{ t }}</button>
-          </div>
-          <el-time-picker
-            v-model="timePicker"
-            format="HH:mm"
-            value-format="HH:mm"
-            placeholder="自定义"
-            size="small"
-            class="time-picker"
-            @change="onTimeChange"
-          />
         </div>
       </div>
 
@@ -102,7 +87,7 @@
           <strong>已选 {{ cartCount }} 份 · {{ cart.length }} 道菜</strong>
           <span>{{ cart.map(i => `${i.name}×${i.quantity}·${assigneeLabel(i)}`).join('，') }}</span>
         </div>
-        <el-button type="primary" @click.stop="submitOrder">提交报餐</el-button>
+        <el-button type="primary" @click.stop="cartVisible = true">确认报餐</el-button>
       </div>
     </div>
 
@@ -130,6 +115,21 @@
         </div>
       </div>
       <div class="cart-footer">
+        <div class="checkout-time">
+          <span class="time-label">用餐时间</span>
+          <div class="time-quick">
+            <button v-for="t in quickTimes" :key="t" :class="{ active: selectedMealTime === t }" @click="setTime(t)">{{ t }}</button>
+          </div>
+          <el-time-picker
+            v-model="timePicker"
+            format="HH:mm"
+            value-format="HH:mm"
+            placeholder="自定义"
+            size="small"
+            class="time-picker"
+            @change="onTimeChange"
+          />
+        </div>
         <el-input v-model="note" placeholder="备注（少辣、不要香菜等）" />
         <el-button type="primary" class="login-submit" :disabled="!cart.length" @click="submitOrder">提交报餐</el-button>
       </div>
@@ -205,10 +205,10 @@ const loadMenus = async () => { try { menus.value = await menuApi.list(selectedM
 const loadMine = async () => { try { myOrders.value = await orderApi.listMine() } catch { ElMessage.error('加载报餐记录失败') } }
 const loadToClaim = async () => { try { toClaimOrders.value = await orderApi.listToClaim() } catch { ElMessage.error('加载待认领失败') } }
 const mealDefaults: Record<string, string> = { '早餐': '07:00', '午餐': '13:00', '晚餐': '18:00', '夜宵': '00:00' }
+const setTime = (t: string) => { selectedMealTime.value = t; timePicker.value = t }
 const selectMeal = (m: string) => {
   selectedMealType.value = m
-  selectedMealTime.value = mealDefaults[m] || '07:00'
-  timePicker.value = selectedMealTime.value
+  setTime(mealDefaults[m] || '07:00')
   loadMenus()
 }
 const onTimeChange = (v: string) => { if (v) selectedMealTime.value = v }
@@ -278,12 +278,12 @@ onUnmounted(() => {
 .claim-banner strong { font-size: 14px; color: var(--warm-deep); }
 .claim-banner p { margin: 3px 0 0; font-size: 12px; color: var(--ink-soft); }
 .claim-arrow { margin-left: auto; font-size: 24px; color: var(--ink-faint); }
-.time-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.checkout-time { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,0.42); border: 1px solid rgba(255,255,255,0.7); }
 .time-label { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
 .time-quick { display: flex; gap: 6px; flex-wrap: wrap; }
 .time-quick button { border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.66); color: var(--ink-soft); padding: 6px 10px; border-radius: 12px; font: inherit; font-size: 12px; cursor: pointer; }
 .time-quick button.active { color: var(--warm-deep); background: rgba(255,226,176,0.72); font-weight: 600; }
-.time-picker { width: 120px; }
+.time-picker { width: 112px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .panel-head .panel-title { margin-bottom: 0; }
 .dish { cursor: pointer; }
