@@ -40,14 +40,13 @@ def _require_admin(current_user):
 
 @router.get("/mail")
 def get_mail_config(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
-    """管理员读取发件配置（授权码打码返回）"""
+    """管理员读取发件配置。
+    授权码绝不下发（连打码都不给），只返回 password_set 标记——
+    否则前端把打码串当真值回传，会把 16 位授权码覆盖成 8 位假值。
+    """
     _require_admin(current_user)
     cfg = get_config(db)
-    pw = cfg.get("password", "")
-    return {
-        **cfg,
-        "password": (pw[:2] + "****" + pw[-2:]) if len(pw) > 4 else ("****" if pw else ""),
-    }
+    return {**cfg, "password": "", "password_set": bool(cfg.get("password"))}
 
 
 @router.put("/mail")
@@ -59,7 +58,8 @@ def update_mail_config(data: MailConfigIn, db: Session = Depends(get_db), curren
     if not payload["password"]:
         payload["password"] = cfg.get("password", "")
     payload["fallback_to"] = cfg.get("fallback_to", [])
-    return save_config(db, payload)
+    saved = save_config(db, payload)
+    return {**saved, "password": "", "password_set": True}
 
 
 @router.post("/mail/test")

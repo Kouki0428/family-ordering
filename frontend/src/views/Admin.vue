@@ -106,7 +106,7 @@
               </div>
               <div class="mail-row">
                 <label>授权码</label>
-                <el-input v-model="mailCfg.password" type="password" show-password placeholder="SMTP 授权码，不是登录密码" />
+                <el-input v-model="mailCfg.password" type="password" show-password :placeholder="mailCfg.password_set ? '已保存授权码，留空则不修改' : 'SMTP 授权码，不是登录密码'" />
               </div>
               <div class="mail-row">
                 <label>加密方式</label>
@@ -166,7 +166,7 @@ const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const menus = ref<any[]>([])
 const orders = ref<any[]>([])
 const users = ref<any[]>([])
-const mailCfg = ref({ enabled: false, host: '', port: 465, user: '', password: '', tls: false })
+const mailCfg = ref({ enabled: false, host: '', port: 465, user: '', password: '', tls: false, password_set: false })
 const loadMail = async () => {
   try { mailCfg.value = { ...mailCfg.value, ...await settingsApi.getMail() } } catch { /* ignore */ }
 }
