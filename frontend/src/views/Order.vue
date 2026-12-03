@@ -228,6 +228,7 @@ const meals = [
   { label: '午餐', value: '午餐', icon: '☀️' },
   { label: '晚餐', value: '晚餐', icon: '🌙' },
   { label: '夜宵', value: '夜宵', icon: '🌃' },
+  { label: '其它', value: '其它', icon: '🍽️' },
 ]
 const mealOptions = computed(() => meals.map(m => ({ value: m.value, label: m.label })))
 const timeOptions = computed(() => quickTimes.map(t => ({ value: t, label: t })))
@@ -270,7 +271,13 @@ const selectMeal = (m: string) => {
   selectedMealType.value = m
   // 餐段联动：日期回到今天，时间填该餐段默认值（用户仍可在弹层改）
   selectedMealDate.value = todayStr()
-  setTime(mealDefaults[m] || '07:00')
+  if (m === '其它') {
+    // 「其它」餐段：默认时间取当前点餐时刻
+    const d = new Date()
+    setTime(`${pad2(d.getHours())}:${pad2(d.getMinutes())}`)
+  } else {
+    setTime(mealDefaults[m] || '07:00')
+  }
   loadMenus()
 }
 const mealDateLabel = (d?: string) => {

@@ -16,8 +16,8 @@ from app.websocket import manager
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
-MEAL_TYPES = ("早餐", "午餐", "晚餐", "夜宵")
-MEAL_TIMES = {"早餐": "07:00", "午餐": "13:00", "晚餐": "18:00", "夜宵": "00:00"}
+MEAL_TYPES = ("早餐", "午餐", "晚餐", "夜宵", "其它")
+MEAL_TIMES = {"早餐": "07:00", "午餐": "13:00", "晚餐": "18:00", "夜宵": "00:00", "其它": ""}
 CANCELLED = "已取消"
 DONE_KEEP_HOURS = 8  # 完成菜品在后厨看板保留时长
 ZONE_CLAIM = "待认领"

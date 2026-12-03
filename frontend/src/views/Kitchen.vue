@@ -12,7 +12,7 @@
             <span class="zone-count">{{ zone.items.length }}</span>
           </div>
           <div class="zone-body">
-            <div v-for="entry in zone.items" :key="`${entry.order.id}-${entry.index}`" class="dish-card glass-lip" :class="{ 'is-void': zone.key === '已取消' }">
+            <div v-for="entry in zone.items" :key="`${entry.order.id}-${entry.index}`" class="dish-card glass-lip">
               <div class="dish-top">
                 <strong>{{ entry.item.name }}</strong>
                 <span class="qty">× {{ entry.item.quantity }}</span>
@@ -117,7 +117,6 @@ const zones = computed(() => [
   { key: '待掌勺', label: '待掌勺', icon: '👨‍🍳', desc: '可以开始做了', tone: 'teal', empty: '暂时没菜', items: entries.value.filter(e => e.item.zone === '待掌勺') },
   { key: '制作中', label: '制作中', icon: '🔥', desc: '正在锅里', tone: 'coral', empty: '没在做', items: entries.value.filter(e => e.item.zone === '制作中') },
   { key: '已完成', label: '已完成', icon: '✅', desc: '可以出餐', tone: '', empty: '还没完成', items: entries.value.filter(e => e.item.zone === '已完成') },
-  { key: '已取消', label: '已取消', icon: '🚫', desc: '超时自动取消', tone: 'void', empty: '没有取消的菜', items: entries.value.filter(e => e.item.zone === '已取消') },
 ])
 
 const loadOrders = async () => { try { orders.value = await orderApi.listActive() } catch { ElMessage.error('加载后厨看板失败') } }
