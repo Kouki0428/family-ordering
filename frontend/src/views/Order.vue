@@ -46,7 +46,7 @@
       <!-- 菜单 -->
       <div class="panel glass glass-lip">
         <div class="panel-head">
-          <h2 class="panel-title">{{ selectedMealType }}菜单 <span class="hint">点 + 加入，点菜品可编辑</span></h2>
+          <h2 class="panel-title"><span class="nowrap">{{ selectedMealType }}</span><span class="nowrap">菜单</span> <span class="hint">点 + 加入，点菜品可编辑</span></h2>
           <el-button size="small" type="primary" @click="openAdd">+ 新增菜品</el-button>
         </div>
         <LiquidCapsule
@@ -62,7 +62,7 @@
             <div v-if="resolveAssetUrl(menu.image_url)" class="dish-media"><img :src="resolveAssetUrl(menu.image_url)" :alt="menu.name" /></div>
             <div class="dish-body">
               <h3 class="dish-name">{{ menu.name }}</h3>
-              <p class="dish-meta">{{ menu.category }} · {{ menu.description || '家的味道' }}</p>
+              <p class="dish-meta">{{ menu.category }}<template v-if="menu.description"> · {{ menu.description }}</template></p>
             </div>
             <button class="dish-add" type="button" @click.stop="addToCart(menu)">+</button>
           </div>

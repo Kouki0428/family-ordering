@@ -21,7 +21,7 @@ const router = useRouter()
 const tabs = computed(() => [
   { key: 'order', path: '/order', label: '报餐' },
   { key: 'kitchen', path: '/kitchen', label: '后厨' },
-  { key: 'admin', path: '/admin', label: '菜单管理' },
+  { key: 'admin', path: '/admin', label: '管理' },
   { key: 'profile', path: '/profile', label: '我的' },
 ])
 const tabOptions = computed(() => tabs.value.map(t => ({ value: t.key, label: t.label })))

@@ -320,6 +320,8 @@ body::before {
   line-height: var(--leading-subheading);
 }
 .panel-title .hint { font-size: var(--text-label); font-weight: var(--font-weight-regular); color: var(--ink-faint); }
+/* 中文断句：包裹不可拆的词组（如「早餐」「菜单」），换行只在词组之间发生 */
+.nowrap { white-space: nowrap; }
 
 /* ============================================================
    共用滑块胶囊（LiquidCapsule）
