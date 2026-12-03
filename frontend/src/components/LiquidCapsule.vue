@@ -2,7 +2,7 @@
   <div
     ref="rail"
     class="capsule-rail"
-    :class="[`capsule-${tone}`, { 'capsule-block': block, 'capsule-dragging': dragging }]"
+    :class="[`capsule-${tone}`, { 'capsule-block': block, 'capsule-fit': fit, 'capsule-dragging': dragging }]"
     role="tablist"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
@@ -42,7 +42,8 @@ const props = withDefaults(defineProps<{
   modelValue: string | number
   tone?: 'dark' | 'light'
   block?: boolean
-}>(), { tone: 'dark', block: false })
+  fit?: boolean
+}>(), { tone: 'dark', block: false, fit: false })
 const emit = defineEmits<{ 'update:modelValue': [value: string | number] }>()
 
 const rail = ref<HTMLElement | null>(null)

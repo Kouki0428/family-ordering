@@ -16,6 +16,7 @@
         <h2 class="panel-title">选择餐段</h2>
         <LiquidCapsule
           tone="light"
+          fit
           :options="mealOptions"
           :model-value="selectedMealType"
           @update:model-value="selectMeal"
@@ -31,6 +32,7 @@
         <LiquidCapsule
           class="filter-capsule"
           tone="light"
+          fit
           :options="categoryOptions"
           :model-value="selectedCategory"
           @update:model-value="selectedCategory = $event as string"
@@ -132,6 +134,7 @@
           <span class="time-label">用餐时间</span>
           <LiquidCapsule
             tone="light"
+            fit
             :options="timeOptions"
             :model-value="selectedMealTime"
             @update:model-value="setTime($event as string)"
@@ -253,6 +256,8 @@ const mealDefaults: Record<string, string> = { '早餐': '07:00', '午餐': '13:
 const setTime = (t: string) => { selectedMealTime.value = t }
 const selectMeal = (m: string) => {
   selectedMealType.value = m
+  // 餐段联动：日期回到今天，时间填该餐段默认值（用户仍可在弹层改）
+  selectedMealDate.value = todayStr()
   setTime(mealDefaults[m] || '07:00')
   loadMenus()
 }

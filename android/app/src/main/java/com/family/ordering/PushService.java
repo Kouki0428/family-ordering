@@ -70,7 +70,7 @@ public final class PushService extends Service {
             if (manager.getNotificationChannel(CHANNEL_FOREGROUND) == null) {
                 NotificationChannel fg = new NotificationChannel(
                         CHANNEL_FOREGROUND, "后台连接", NotificationManager.IMPORTANCE_MIN);
-                fg.setDescription("家庭点餐后台保活连接");
+                fg.setDescription("点餐后台保活连接");
                 fg.setSound(null, null);
                 fg.enableVibration(false);
                 fg.setShowBadge(false);
@@ -106,7 +106,7 @@ public final class PushService extends Service {
         return new NotificationCompat.Builder(this,
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? CHANNEL_FOREGROUND : CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("家庭点餐")
+                .setContentTitle("点餐")
                 .setContentText("后台连接中，消息实时推送")
                 .setContentIntent(openAppIntent())
                 .setOngoing(true)

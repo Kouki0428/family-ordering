@@ -110,7 +110,7 @@ public final class MainActivity extends AppCompatActivity {
                 detail.setData(Uri.parse("package:" + getPackageName()));
                 startActivity(detail);
             } catch (Exception e) {
-                Toast.makeText(this, "请在系统设置中找到「家庭点餐」并关闭电池优化", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "请在系统设置中找到「点餐」并关闭电池优化", Toast.LENGTH_LONG).show();
             }
         }
     }

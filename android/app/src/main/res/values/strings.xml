@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">家庭点餐</string>
-    <string name="push_channel_name">家庭点餐推送</string>
+    <string name="app_name">点餐</string>
+    <string name="push_channel_name">点餐推送</string>
     <string name="push_channel_desc">报餐、认领和评价消息</string>
 </resources>

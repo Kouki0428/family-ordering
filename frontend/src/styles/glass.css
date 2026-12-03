@@ -329,7 +329,8 @@ body::before {
   position: relative;
   display: inline-flex;
   flex-wrap: nowrap;
-  gap: var(--spacing-4);
+  /* 间距随视口自适应：窄屏收紧，宽屏保持 4px，避免长胶囊左右不对称 */
+  gap: clamp(2px, 0.8vw, var(--spacing-4));
   padding: var(--spacing-8);
   border-radius: var(--radius-buttons-and-navigation);
   isolation: isolate;
@@ -340,6 +341,9 @@ body::before {
 }
 .capsule-rail::-webkit-scrollbar { display: none; }
 .capsule-rail.capsule-block { display: flex; width: 100%; }
+/* fit：选项等分容器，首尾严格对称；滑块仍按 DOM 实测定位 */
+.capsule-rail.capsule-fit { display: flex; width: 100%; }
+.capsule-rail.capsule-fit .capsule-item { flex: 1 1 0; min-width: 0; }
 
 /* dock：浅色液态玻璃——低填充让背景透出，SDF 折射在边缘弯折，细高光勾出厚度 */
 .capsule-rail.capsule-dark {

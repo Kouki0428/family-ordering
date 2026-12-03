@@ -2,7 +2,7 @@
   <div class="login-hero">
     <div class="glass glass-lip login-card">
       <div class="login-mark">🍽️</div>
-      <h1 class="glass-title">家庭点餐</h1>
+      <h1 class="glass-title">点餐</h1>
       <p class="glass-subtitle">登录后在手机上给家人点菜</p>
 
       <el-tabs v-model="activeTab" class="login-tabs">

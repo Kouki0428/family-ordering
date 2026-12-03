@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBF3E6"/>
+      <stop offset="1" stop-color="#F2DCC0"/>
+    </linearGradient>
+    <linearGradient id="bowl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C9793F"/>
+      <stop offset="1" stop-color="#A8562E"/>
+    </linearGradient>
+    <linearGradient id="steam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5C8C86" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#3C7A75" stop-opacity="0.85"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- 底部柔和阴影 -->
+  <ellipse cx="256" cy="392" rx="150" ry="26" fill="#8A5A1E" opacity="0.12"/>
+
+  <!-- 蒸汽（三条曲线，向上渐隐） -->
+  <g fill="none" stroke="url(#steam)" stroke-width="14" stroke-linecap="round">
+    <path d="M206 176 C186 148 226 128 206 96 C196 80 202 66 214 54"/>
+    <path d="M256 170 C236 140 276 120 256 88 C246 72 252 58 264 46"/>
+    <path d="M306 176 C286 148 326 128 306 96 C296 80 302 66 314 54"/>
+  </g>
+
+  <!-- 碗身 -->
+  <path d="M116 248 H396 C396 340 340 392 256 392 C172 392 116 340 116 248 Z" fill="url(#bowl)"/>
+  <!-- 碗口高光 -->
+  <ellipse cx="256" cy="248" rx="140" ry="26" fill="#E8A96B"/>
+  <ellipse cx="256" cy="248" rx="140" ry="26" fill="none" stroke="#F6D3A6" stroke-width="6"/>
+  <!-- 碗内米饭 -->
+  <ellipse cx="256" cy="246" rx="118" ry="18" fill="#FFFDF7"/>
+  <!-- 碗身装饰线 -->
+  <path d="M150 300 C210 320 302 320 362 300" fill="none" stroke="#F0B77E" stroke-width="6" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- 筷子（斜放在碗右上） -->
+  <g stroke="#7A4A2B" stroke-width="12" stroke-linecap="round">
+    <line x1="338" y1="206" x2="430" y2="120"/>
+    <line x1="356" y1="222" x2="448" y2="136"/>
+  </g>
+  <g stroke="#B98A5E" stroke-width="4" stroke-linecap="round">
+    <line x1="338" y1="206" x2="430" y2="120"/>
+    <line x1="356" y1="222" x2="448" y2="136"/>
+  </g>
+</svg>
