@@ -130,10 +130,10 @@ export function installLiquidGlass(): void {
   const cardMap = generateNormalMap(3.6, 0.34, 0.16)
   const thumbMap = generateNormalMap(2.4, 1, 0.34)
 
-  defs.appendChild(buildFilter('lg-refract', cardMap, 14))
-  defs.appendChild(buildFilter('lg-refract-soft', softMap, 12))
-  defs.appendChild(buildFilter('lg-refract-dock', dockMap, 12))
-  defs.appendChild(buildFilter('lg-refract-thumb', thumbMap, 8))
+  defs.appendChild(buildFilter('lg-refract', cardMap, 24))
+  defs.appendChild(buildFilter('lg-refract-soft', softMap, 20))
+  defs.appendChild(buildFilter('lg-refract-dock', dockMap, 22))
+  defs.appendChild(buildFilter('lg-refract-thumb', thumbMap, 14))
   svg.appendChild(defs)
   document.body.appendChild(svg)
 }
