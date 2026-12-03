@@ -138,6 +138,8 @@ body::before {
   background: var(--scene-bg);
   background-attachment: fixed;
   filter: url(#lg-refract);
+  /* 独立合成层：抽屉内切换选项时不与页面其它滤镜层争用重绘 */
+  will-change: transform;
   opacity: 0;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -353,8 +355,23 @@ body::before {
   background: rgba(228, 239, 235, 0.5);
   border: 1px solid rgba(255,255,255,0.7);
   box-shadow: inset 0 1px 3px rgba(19,37,41,0.06);
-  backdrop-filter: url(#lg-refract-soft) blur(5px) saturate(145%);
+  backdrop-filter: blur(5px) saturate(145%);
   -webkit-backdrop-filter: blur(10px) saturate(140%);
+  /* PC 端抽屉遮罩出现/切换时，避免背景滤镜层反复重建导致上缘闪烁 */
+  will-change: transform;
+}
+
+/*
+  PC 端购物车抽屉打开时，外层胶囊仍露在遮罩后面。
+  嵌套的 backdrop-filter 会在抽屉内每次切换选项时重建背景滤镜层，
+  表现为胶囊上缘闪一下。遮罩已经把这一层压暗，关掉外层磨砂肉眼无差，
+  但能彻底消除重绘竞争。
+*/
+body.el-popup-parent--hidden .glass-page .panel,
+body.el-popup-parent--hidden .glass-page .capsule-rail,
+body.el-popup-parent--hidden .glass-page .capsule-thumb {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* 共用选中胶囊：位置/宽度/伸展由 rAF 弹簧逐帧写入 transform，不加 CSS 过渡 */
@@ -368,8 +385,9 @@ body::before {
   pointer-events: none;
   transform-origin: center center;
   will-change: transform, width;
-  backdrop-filter: url(#lg-refract-thumb) blur(2px);
+  backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
+  backface-visibility: hidden;
 }
 .capsule-dark .capsule-thumb {
   background: linear-gradient(160deg, rgba(255,255,255,0.42), rgba(37,65,74,0.06));
@@ -497,8 +515,9 @@ body::before {
   gap: var(--spacing-12);
   border-radius: var(--radius-buttons-and-navigation);
 }
-/* 确认报餐条：与 dock 同款的接近隐形玻璃 + 边缘真折射（扁长胶囊形状） */
+/* 确认报餐条：单层玻璃——不再叠加 .liquid-glass 的内侧边带，只留一层表面 + 折射边缘 */
 .cart-bar {
+  isolation: isolate;
   background: linear-gradient(160deg, rgb(255 255 255 / 14%), rgb(228 239 235 / 22%));
   border: 1px solid rgb(255 255 255 / 90%);
   box-shadow:
@@ -508,8 +527,27 @@ body::before {
   backdrop-filter: blur(2px) saturate(150%);
   -webkit-backdrop-filter: blur(10px) saturate(160%);
 }
-.cart-bar::before { padding: 10px; opacity: 0.45; }
 .cart-bar > .liquid-refract { padding: 12px; filter: url(#lg-refract-dock); }
+/* 确认报餐按钮：深青半透明玻璃 + 自身折射层，与条体共用一套光学语言 */
+.cart-bar .glass-confirm {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(160deg, rgb(37 65 74 / 74%), rgb(85 123 121 / 60%));
+  border: 1px solid rgb(255 255 255 / 72%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 62%),
+    inset 0 -1px 0 rgb(8 24 38 / 22%),
+    0 8px 20px -8px rgb(8 24 38 / 34%);
+  backdrop-filter: blur(6px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+}
+.cart-bar .glass-confirm > span:not(.liquid-refract) { position: relative; z-index: 1; }
+.cart-bar .glass-confirm .liquid-refract {
+  padding: 6px;
+  filter: url(#lg-refract-thumb);
+  opacity: 0.55;
+}
 .cart-summary { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .cart-summary strong { font-size: var(--text-body); }
 .cart-summary span { font-size: var(--text-label); color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50vw; }

@@ -73,13 +73,16 @@
       </div>
 
       <!-- 吸底购物车 -->
-      <div v-if="cart.length" class="cart-bar liquid-glass" @click="cartVisible = true">
+      <div v-if="cart.length" class="cart-bar" @click="cartVisible = true">
         <span class="liquid-refract" aria-hidden="true" />
         <div class="cart-summary">
           <strong>已选 {{ cartCount }} 份 · {{ cart.length }} 道菜</strong>
           <span>{{ cart.map(i => `${i.name}×${i.quantity}·${assigneeLabel(i)}`).join('，') }}</span>
         </div>
-        <el-button type="primary" @click.stop="cartVisible = true">确认报餐</el-button>
+        <el-button type="primary" class="glass-confirm" @click.stop="cartVisible = true">
+          <span class="liquid-refract" aria-hidden="true" />
+          确认报餐
+        </el-button>
       </div>
     </div>
 
