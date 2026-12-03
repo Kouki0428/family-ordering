@@ -184,6 +184,12 @@ public final class PushService extends Service {
                 default:
                     return;
             }
+            // 页面不在前台时记入未读，供下次打开时铃铛显示
+            if (!MainActivity.isForeground()) {
+                String t = "order_created".equals(type) ? "warning"
+                        : "item_rated".equals(type) ? "success" : "info";
+                UnreadStore.add(this, title, body, t);
+            }
             notifyMessage(title, body);
         } catch (Exception ignored) {
         }

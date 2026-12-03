@@ -24,6 +24,8 @@ import java.io.File;
 
 public final class MainActivity extends AppCompatActivity {
     private WebView webView;
+    private static volatile boolean foreground = false;
+    public static boolean isForeground() { return foreground; }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -125,6 +127,21 @@ public final class MainActivity extends AppCompatActivity {
                 .setPositiveButton("去设置", (d, w) -> openBatterySettings())
                 .setNegativeButton("以后再说", null)
                 .show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        foreground = true;
+        // 回到前台时通知前端拉取后台期间缓存的未读
+        webView.post(() -> webView.evaluateJavascript(
+                "typeof pullNativeUnread==='function' && pullNativeUnread()", null));
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        foreground = false;
     }
 
     @Override

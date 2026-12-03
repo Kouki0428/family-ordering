@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FCF7EE"/>
-      <stop offset="1" stop-color="#F3E6D4"/>
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F2F2F2"/>
     </linearGradient>
   </defs>
 
-  <!-- 背景 -->
+  <!-- 背景：纯白/浅灰 -->
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
 
-  <!-- 线条图形：统一描边风格 -->
-  <g fill="none" stroke="#3C7A75" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 线条图形：黑色简约线条画 -->
+  <g fill="none" stroke="#1A1A1A" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
     <!-- 蒸汽：三条短线 -->
     <path d="M196 152 C180 132 212 112 196 88"/>
     <path d="M256 146 C240 124 272 104 256 80"/>
@@ -25,6 +25,6 @@
     <path d="M376 232 L462 148"/>
   </g>
 
-  <!-- 碗底小碟：一条浅线 -->
-  <path d="M168 412 H344" fill="none" stroke="#C88A3C" stroke-width="10" stroke-linecap="round" opacity="0.7"/>
+  <!-- 碗底小碟：一条浅灰线 -->
+  <path d="M168 412 H344" fill="none" stroke="#9A9A9A" stroke-width="10" stroke-linecap="round"/>
 </svg>

@@ -5,15 +5,22 @@
         <component :is="Component" :key="route.path" />
       </Transition>
     </router-view>
+    <!-- 全局未读通知铃铛 -->
+    <NotificationBell />
     <!-- 全局单例 dock：切页不重建，滑块连续移动，不会偏移/闪一下 -->
     <MobileTabbar v-if="showDock" :active="dockActive" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import MobileTabbar from './components/MobileTabbar.vue'
+import NotificationBell from './components/NotificationBell.vue'
+import { pullNativeUnread } from './composables/useWebSocket'
+
+// 启动时拉取 APK 后台期间缓存的未读消息
+onMounted(() => pullNativeUnread())
 
 const route = useRoute()
 const showDock = computed(() => route.path !== '/login')

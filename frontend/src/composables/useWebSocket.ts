@@ -1,5 +1,6 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { ElNotification } from 'element-plus'
+import { addUnread, mergeNative, type UnreadItem } from './useNotifications'
 
 let ws: WebSocket | null = null
 let reconnectTimer: any = null
@@ -138,13 +139,37 @@ export function useWebSocket() {
 }
 
 /**
- * 显示通知
+ * 显示通知：始终记入未读中心；页面可见时额外弹 ElNotification。
+ * 页面不可见（切到后台/锁屏）时只记未读，下次打开点铃铛可看。
  */
 export function showNotification(title: string, message: string, type: 'success' | 'warning' | 'info' | 'error' = 'info') {
+  addUnread(title, message, type)
+  if (typeof document !== 'undefined' && document.hidden) return
   ElNotification({
     title,
     message,
     type,
     duration: 5000,
   })
+}
+
+/** 从 APK 原生层拉取后台期间缓存的未读，合并到前端 */
+export function pullNativeUnread() {
+  const bridge = (window as any).AndroidApp
+  if (!bridge || typeof bridge.getUnreadNotifications !== 'function') return
+  try {
+    const raw = bridge.getUnreadNotifications()
+    const list: UnreadItem[] = raw ? JSON.parse(raw) : []
+    if (list.length) {
+      mergeNative(list)
+      bridge.clearUnreadNotifications()
+    }
+  } catch (e) {
+    console.error('拉取原生未读失败:', e)
+  }
+}
+
+// 暴露到 window，供 APK 回到前台时通过 evaluateJavascript 调用
+if (typeof window !== 'undefined') {
+  (window as any).pullNativeUnread = pullNativeUnread
 }
