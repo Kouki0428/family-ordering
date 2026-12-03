@@ -107,12 +107,14 @@ class Spring {
 }
 
 // 四组弹簧：位置、宽度、按压、速度拉伸（参数与 StyleKit 一致）
-const pos = new Spring()          // 0.42 / 0.24 位置
+const pos = new Spring()          // 0.42 / 0.24 位置 X
+const posY = new Spring()         // 换行时位置 Y
 const widthS = new Spring()       // 0.42 / 0.24 宽度
+const heightS = new Spring()      // 换行时高度
 const press = new Spring(0, 0.22, 0.18)  // 按下压力
 const stretch = new Spring(0, 0.16, 0)   // 速度拉伸（无回弹）
 
-type Item = { value: string | number; center: number; width: number }
+type Item = { value: string | number; center: number; width: number; top: number; height: number; midY: number }
 let items: Item[] = []
 let rawWidth = 1
 let raf = 0
@@ -123,13 +125,20 @@ let releaseTimer: ReturnType<typeof setTimeout> | undefined
 const reduced = typeof window !== 'undefined'
   ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
 
-function nearest(value: number) {
+function nearest(value: number, y?: number) {
+  const dist = (it: Item) => y === undefined
+    ? Math.abs(it.center - value)
+    : Math.hypot(it.center - value, it.midY - y)
   return items.reduce<Item | undefined>((best, it) =>
-    !best || Math.abs(it.center - value) < Math.abs(best.center - value) ? it : best, undefined)
+    !best || dist(it) < dist(best) ? it : best, undefined)
 }
 function localX(clientX: number) {
   const rect = rail.value!.getBoundingClientRect()
   return (clientX - rect.left) * (rail.value!.offsetWidth / (rect.width || 1))
+}
+function localY(clientY: number) {
+  const rect = rail.value!.getBoundingClientRect()
+  return (clientY - rect.top) * (rail.value!.offsetHeight / (rect.height || 1))
 }
 function measure(force = false) {
   const el = rail.value
@@ -140,13 +149,20 @@ function measure(force = false) {
     value: b.dataset.fluidOption ?? '',
     center: b.offsetLeft + b.offsetWidth / 2,
     width: b.offsetWidth,
+    top: b.offsetTop,
+    height: b.offsetHeight,
+    midY: b.offsetTop + b.offsetHeight / 2,
   }))
-  thumbReady.value = items.length > 0 && !props.wrap
-  if (props.wrap) return  // 换行模式不需要滑块动画
+  thumbReady.value = items.length > 0
   const target = items.find(it => String(it.value) === String(props.modelValue)) ?? items[0]
   if (target) {
-    if (force) { pos.set(target.center); widthS.set(target.width) }
-    else { pos.to(target.center); widthS.to(target.width) }
+    if (force) {
+      pos.set(target.center); widthS.set(target.width)
+      posY.set(target.top); heightS.set(target.height)
+    } else {
+      pos.to(target.center); widthS.to(target.width)
+      posY.to(target.top); heightS.to(target.height)
+    }
   }
   // 同步写入当前位置，不能把 thumbStyle 重置成只剩 width——
   // 否则要等下一帧 rAF 才恢复 transform，会出现一帧跳到 0 的抽动。
@@ -160,6 +176,8 @@ function applyThumbStyle() {
   const sy = 1 / Math.sqrt(1 + stretch.value)
   thumbStyle.value = {
     width: `${rawWidth}px`,
+    height: `${heightS.value.toFixed(2)}px`,
+    top: `${posY.value.toFixed(2)}px`,
     transform: `translateX(${(pos.value - rawWidth / 2).toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`,
     '--fluid-press': press.value.toFixed(3),
   }
@@ -170,15 +188,15 @@ function frame(ts: number) {
   const dt = lastTs ? Math.min(0.064, (ts - lastTs) / 1000) : 1 / 60
   lastTs = ts
   if (reduced?.matches) {
-    pos.set(pos.target); widthS.set(widthS.target); stretch.set(0); press.set(0)
+    pos.set(pos.target); posY.set(posY.target); widthS.set(widthS.target); heightS.set(heightS.target); stretch.set(0); press.set(0)
   } else {
-    pos.step(dt); widthS.step(dt)
+    pos.step(dt); posY.step(dt); widthS.step(dt); heightS.step(dt)
     stretch.to(Math.min(0.3, 5e-4 * Math.abs(pos.velocity)))
     stretch.step(dt)
     press.step(dt)
   }
   applyThumbStyle()
-  if ([pos, widthS, press, stretch].some(s => !s.settled)) raf = requestAnimationFrame(frame)
+  if ([pos, posY, widthS, heightS, press, stretch].some(s => !s.settled)) raf = requestAnimationFrame(frame)
   else { lastTs = 0; running = false }
 }
 function kick() {
@@ -199,13 +217,14 @@ function onPointerDown(e: PointerEvent) {
   if (!target || !rail.value?.contains(target)) return
   startX = e.clientX
   const x = localX(e.clientX)
+  const y = localY(e.clientY)
   const current = items.find(it => String(it.value) === String(props.modelValue))
-  const onThumb = current && Math.abs(x - pos.value) <= current.width / 2
+  const onThumb = current && Math.abs(x - pos.value) <= current.width / 2 && Math.abs(y - current.midY) <= current.height / 2
   offset = onThumb ? pos.value - x : 0
   pointerId = e.pointerId
   moved = false
-  const chosen = onThumb ? current : nearest(x)
-  if (chosen) { pos.to(chosen.center); widthS.to(chosen.width) }
+  const chosen = onThumb ? current : nearest(x, y)
+  if (chosen) { pos.to(chosen.center); widthS.to(chosen.width); posY.to(chosen.top); heightS.to(chosen.height) }
   press.to(1, 0.22, 0.18)
   rail.value.setPointerCapture(e.pointerId)
   dragging.value = true
@@ -224,7 +243,10 @@ function onPointerMove(e: PointerEvent) {
   x = x < first.center ? first.center + (x - first.center) * 0.15
     : x > last.center ? last.center + (x - last.center) * 0.15 : x
   pos.to(x, 0.16, 0)
-  widthS.to(nearest(x)?.width ?? rawWidth, 0.16, 0)
+  const hoverY = localY(e.clientY)
+  const near = nearest(x, hoverY)
+  widthS.to(near?.width ?? rawWidth, 0.16, 0)
+  if (near) { posY.to(near.top, 0.16, 0); heightS.to(near.height, 0.16, 0) }
   kick()
 }
 function finishPointer(commit: boolean) {
@@ -240,7 +262,10 @@ function finishPointer(commit: boolean) {
     }
   }
   const target = items.find(it => String(it.value) === String(props.modelValue)) ?? nearest(pos.value)
-  if (target) { pos.to(target.center, 0.42, 0.24); widthS.to(target.width, 0.42, 0.24) }
+  if (target) {
+    pos.to(target.center, 0.42, 0.24); widthS.to(target.width, 0.42, 0.24)
+    posY.to(target.top, 0.42, 0.24); heightS.to(target.height, 0.42, 0.24)
+  }
   press.to(0, 0.5, 0.38)
   if (releaseTimer) clearTimeout(releaseTimer)
   releaseTimer = setTimeout(kick, moved ? 0 : 130)
