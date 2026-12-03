@@ -52,7 +52,8 @@
         <LiquidCapsule
           class="filter-capsule"
           tone="light"
-          fit
+          :fit="!categoryWrap"
+          :wrap="categoryWrap"
           :options="categoryOptions"
           :model-value="selectedCategory"
           @update:model-value="selectedCategory = $event as string"
@@ -66,9 +67,6 @@
             </div>
             <button class="dish-add" type="button" @click.stop="addToCart(menu)">+</button>
           </div>
-          <button class="dish dish-add-card" type="button" @click="openAdd">
-            <span class="plus">+</span><span>新增菜品</span>
-          </button>
         </div>
       </div>
 
@@ -257,6 +255,8 @@ const timeOptions = computed(() => quickTimes.map(t => ({ value: t, label: t }))
 const selectedCategory = ref('全部')
 const categoryFilters = computed(() => ['全部', ...Array.from(new Set(menus.value.map(m => m.category).filter(Boolean)))])
 const categoryOptions = computed(() => categoryFilters.value.map(c => ({ value: c, label: c })))
+// 分类过多时换行显示，避免挤在一起
+const categoryWrap = computed(() => categoryFilters.value.length > 6)
 const filteredMenus = computed(() => selectedCategory.value === '全部'
   ? menus.value
   : menus.value.filter(m => m.category === selectedCategory.value))
@@ -422,8 +422,6 @@ onUnmounted(() => {
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin-bottom: var(--spacing-16); }
 .panel-head .panel-title { margin-bottom: 0; }
 .dish { cursor: pointer; }
-.dish-add-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 122px; padding: var(--spacing-16); color: var(--ink-soft); font-size: var(--text-body); border: 1px dashed rgba(85,123,121,0.5); background: rgba(255,255,255,0.3); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(8px); }
-.dish-add-card .plus { font-size: 34px; color: var(--color-focus); line-height: 1; }
 .my-order-list { display: grid; gap: var(--spacing-12); }
 .my-order { padding: var(--spacing-12) var(--spacing-16); border-radius: var(--r-md); background: rgba(228,239,235,0.42); border: 1px solid rgba(255,255,255,0.7); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(8px); }
 .my-order-head { display: flex; align-items: center; gap: var(--spacing-8); margin-bottom: var(--spacing-8); }

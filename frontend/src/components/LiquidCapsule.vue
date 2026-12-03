@@ -2,7 +2,7 @@
   <div
     ref="rail"
     class="capsule-rail"
-    :class="[`capsule-${tone}`, { 'capsule-block': block, 'capsule-fit': fit, 'capsule-dragging': dragging }]"
+    :class="[`capsule-${tone}`, { 'capsule-block': block, 'capsule-fit': fit, 'capsule-wrap': wrap, 'capsule-dragging': dragging }]"
     role="tablist"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
@@ -14,7 +14,7 @@
       transform 里的 scale 按体积守恒计算——速度越快沿运动方向拉得越长、垂直方向压得越扁。
     -->
     <span
-      v-if="thumbReady"
+      v-if="thumbReady && !wrap"
       ref="thumbEl"
       class="capsule-thumb"
       :style="thumbStyle"
@@ -43,7 +43,8 @@ const props = withDefaults(defineProps<{
   tone?: 'dark' | 'light'
   block?: boolean
   fit?: boolean
-}>(), { tone: 'dark', block: false, fit: false })
+  wrap?: boolean  // 多选项换行模式：去掉滑动胶囊，用按钮选中态
+}>(), { tone: 'dark', block: false, fit: false, wrap: false })
 const emit = defineEmits<{ 'update:modelValue': [value: string | number] }>()
 
 const rail = ref<HTMLElement | null>(null)
@@ -140,7 +141,8 @@ function measure(force = false) {
     center: b.offsetLeft + b.offsetWidth / 2,
     width: b.offsetWidth,
   }))
-  thumbReady.value = items.length > 0
+  thumbReady.value = items.length > 0 && !props.wrap
+  if (props.wrap) return  // 换行模式不需要滑块动画
   const target = items.find(it => String(it.value) === String(props.modelValue)) ?? items[0]
   if (target) {
     if (force) { pos.set(target.center); widthS.set(target.width) }
