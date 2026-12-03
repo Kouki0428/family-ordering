@@ -39,6 +39,15 @@ class Token(BaseModel):
     token_type: str
 
 
+class UsernameUpdate(BaseModel):
+    username: str
+
+
+class PasswordUpdate(BaseModel):
+    old_password: str
+    new_password: str
+
+
 @router.post("/register", response_model=UserOut)
 def register(user: UserCreate, db: Session = Depends(get_db)):
     """用户注册：首位注册者自动成为管理员，其余一律普通用户。
@@ -114,3 +123,48 @@ def me(current_user: User = Depends(get_current_user)):
         "username": current_user.username,
         "is_admin": bool(current_user.is_admin),
     }
+
+
+@router.put("/me")
+def update_me(
+    update: UsernameUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """修改自己的用户名；不需要重新登录（token 按 id 查用户）。"""
+    username = update.username.strip()
+    if not username:
+        raise HTTPException(status_code=400, detail="用户名不能为空")
+    if len(username) > 30:
+        raise HTTPException(status_code=400, detail="用户名最多 30 个字符")
+    exists = db.query(User).filter(User.username == username, User.id != current_user.id).first()
+    if exists:
+        raise HTTPException(status_code=400, detail="用户名已存在")
+    if username != current_user.username:
+        current_user.username = username
+        db.commit()
+        db.refresh(current_user)
+    return {
+        "id": current_user.id,
+        "username": current_user.username,
+        "is_admin": bool(current_user.is_admin),
+    }
+
+
+@router.post("/password")
+def change_password(
+    update: PasswordUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """修改自己的密码：必须验证旧密码，新密码至少 4 位。"""
+    if not verify_password(update.old_password, current_user.password):
+        raise HTTPException(status_code=400, detail="旧密码不正确")
+    new_password = update.new_password.strip()
+    if len(new_password) < 4:
+        raise HTTPException(status_code=400, detail="新密码至少 4 位")
+    if verify_password(new_password, current_user.password):
+        raise HTTPException(status_code=400, detail="新密码不能和旧密码相同")
+    current_user.password = hash_password(new_password)
+    db.commit()
+    return {"ok": True}

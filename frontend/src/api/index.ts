@@ -43,6 +43,9 @@ export const authApi = {
   },
   me: () => api.get('/api/auth/me').then(r => r.data),
   refresh: () => api.post('/api/auth/refresh').then(r => r.data),
+  updateUsername: (username: string) => api.put('/api/auth/me', { username }).then(r => r.data),
+  changePassword: (oldPassword: string, newPassword: string) =>
+    api.post('/api/auth/password', { old_password: oldPassword, new_password: newPassword }).then(r => r.data),
 }
 
 // 菜单相关

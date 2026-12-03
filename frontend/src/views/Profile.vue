@@ -9,7 +9,11 @@
             <strong>{{ user.username }}</strong>
             <span class="chip" :class="isAdmin ? 'warm' : ''">{{ isAdmin ? '管理员' : '家庭成员' }}</span>
           </div>
-          <el-button type="danger" text @click="logout">退出登录</el-button>
+          <div class="profile-actions">
+            <el-button size="small" @click="openUsername">改用户名</el-button>
+            <el-button size="small" @click="openPassword">改密码</el-button>
+            <el-button type="danger" text size="small" @click="logout">退出登录</el-button>
+          </div>
         </div>
       </div>
 
@@ -45,6 +49,26 @@
         </div>
       </div>
     </div>
+
+    <el-dialog v-model="usernameDialog" title="修改用户名" width="min(380px, 92vw)" align-center>
+      <el-input v-model="newUsername" maxlength="30" placeholder="输入新用户名" @keyup.enter="saveUsername" />
+      <template #footer>
+        <el-button @click="usernameDialog = false">取消</el-button>
+        <el-button type="primary" :disabled="!newUsername.trim()" @click="saveUsername">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="passwordDialog" title="修改密码" width="min(380px, 92vw)" align-center>
+      <div class="password-form">
+        <el-input v-model="oldPassword" type="password" show-password placeholder="当前密码" />
+        <el-input v-model="newPassword" type="password" show-password placeholder="新密码（至少 4 位）" />
+        <el-input v-model="confirmPassword" type="password" show-password placeholder="再次输入新密码" @keyup.enter="savePassword" />
+      </div>
+      <template #footer>
+        <el-button @click="passwordDialog = false">取消</el-button>
+        <el-button type="primary" :disabled="!oldPassword || !newPassword" @click="savePassword">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -52,7 +76,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { orderApi } from '../api'
+import { authApi, orderApi } from '../api'
 import { useWebSocket } from '../composables/useWebSocket'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 
@@ -62,6 +86,12 @@ const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const isAdmin = computed(() => !!user.value.is_admin)
 const orders = ref<any[]>([])
 const activeFilter = ref('全部')
+const usernameDialog = ref(false)
+const newUsername = ref('')
+const passwordDialog = ref(false)
+const oldPassword = ref('')
+const newPassword = ref('')
+const confirmPassword = ref('')
 const filters = ['全部', '进行中', '已完成', '已取消']
 const filterOptions = filters.map(f => ({ value: f, label: f }))
 
@@ -78,6 +108,29 @@ const loadOrders = async () => {
 const statusClass = (s: string) => s === '已完成' ? 'teal' : s === '已取消' ? 'coral' : ''
 const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : ''
 const formatDate = (d: string) => d ? new Date(d).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+const openUsername = () => { newUsername.value = user.value.username || ''; usernameDialog.value = true }
+const saveUsername = async () => {
+  const name = newUsername.value.trim()
+  if (!name) return
+  try {
+    const updated = await authApi.updateUsername(name)
+    user.value = { ...user.value, ...updated }
+    localStorage.setItem('user', JSON.stringify(user.value))
+    usernameDialog.value = false
+    ElMessage.success('用户名已更新')
+  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '修改失败') }
+}
+const openPassword = () => { oldPassword.value = ''; newPassword.value = ''; confirmPassword.value = ''; passwordDialog.value = true }
+const savePassword = async () => {
+  if (!oldPassword.value || !newPassword.value) return
+  if (newPassword.value !== confirmPassword.value) { ElMessage.warning('两次输入的新密码不一致'); return }
+  try {
+    await authApi.changePassword(oldPassword.value, newPassword.value)
+    passwordDialog.value = false
+    oldPassword.value = ''; newPassword.value = ''; confirmPassword.value = ''
+    ElMessage.success('密码已修改')
+  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '修改失败') }
+}
 const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); router.replace('/login') }
 
 let removeCallback: (() => void) | null = null
@@ -95,6 +148,8 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .avatar { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; font-size: 22px; font-weight: var(--font-weight-semibold); color: var(--color-focus); background: var(--color-glass-mist); border: 1px solid var(--glass-hi); }
 .profile-info { display: flex; flex-direction: column; gap: 5px; flex: 1; }
 .profile-info strong { font-size: var(--text-body-lg); }
+.profile-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.password-form { display: flex; flex-direction: column; gap: 12px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); flex-wrap: wrap; margin-bottom: var(--spacing-16); }
 .panel-head .panel-title { margin-bottom: 0; }
 .history-list { display: grid; gap: var(--spacing-12); }
