@@ -1,17 +1,6 @@
 <template>
   <div class="glass-page">
     <div class="glass-shell">
-      <!-- 二级菜单 -->
-      <div class="panel glass glass-lip subnav-panel">
-        <LiquidCapsule
-          tone="light"
-          fit
-          :options="tabOptions"
-          :model-value="activeTab"
-          @update:model-value="activeTab = $event as string"
-        />
-      </div>
-
       <!-- 账户信息（常驻顶部） -->
       <div class="panel glass glass-lip">
         <h2 class="panel-title">账户信息</h2>
@@ -28,6 +17,17 @@
             <el-button class="profile-btn" type="danger" text size="small" @click="logout">退出登录</el-button>
           </div>
         </div>
+      </div>
+
+      <!-- 二级菜单 -->
+      <div class="panel glass glass-lip subnav-panel">
+        <LiquidCapsule
+          tone="light"
+          fit
+          :options="tabOptions"
+          :model-value="activeTab"
+          @update:model-value="activeTab = $event as string"
+        />
       </div>
 
       <!-- 历史报餐 -->
@@ -452,5 +452,12 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
   .heatmap-wrap { --gap: 1px; }
   .archive-filters { gap: 10px; }
   .filter-row label { display: none; }
+  /* 手机端更紧凑 */
+  .profile-card { gap: 10px; }
+  .avatar { width: 44px; height: 44px; border-radius: 14px; font-size: 18px; }
+  .profile-actions { gap: 5px; }
+  .profile-btn { min-width: 0; padding: 5px 9px; }
+  .subnav-panel { padding: 6px; }
+  .panel-title { margin-bottom: 10px; }
 }
 </style>

@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="android:statusBarColor">#F3F2ED</item>
+        <!-- 沉浸式：状态栏透明，内容延伸到状态栏下方，图标深色 -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">#F3F2ED</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:fitsSystemWindows">false</item>
     </style>
 </resources>

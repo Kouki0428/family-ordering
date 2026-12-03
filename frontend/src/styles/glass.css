@@ -425,6 +425,10 @@ body.el-popup-parent--hidden .glass-page .capsule-thumb {
   position: relative;
   flex: 0 0 auto;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   white-space: nowrap;
   border: 0;
   cursor: pointer;

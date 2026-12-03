@@ -50,6 +50,11 @@ public final class MainActivity extends AppCompatActivity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageFinished(WebView view, String url) {
+                applyStatusBarInset();  // 页面加载完成后再注入一次，确保变量生效
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String scheme = uri.getScheme();
@@ -65,6 +70,7 @@ public final class MainActivity extends AppCompatActivity {
         });
         webView.addJavascriptInterface(new JsBridge(this, webView), "AndroidApp");
         loadLocalPage();
+        applyStatusBarInset();
 
         requestNotificationPermission();
         startPushService();
@@ -72,6 +78,17 @@ public final class MainActivity extends AppCompatActivity {
         // 静默更新：后台下载/校验/切换，不弹提示也不打断当前页面；
         // 新资源在下次启动（或下次手动刷新）时自动生效。
         UpdateManager.check(this, (changed, message) -> Log.i("FamilyOrderUpdate", message));
+    }
+
+    /** 把状态栏高度注入前端 --safe-top，配合沉浸式透明状态栏避免内容被遮挡 */
+    private void applyStatusBarInset() {
+        int height = 0;
+        int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        if (resId > 0) height = getResources().getDimensionPixelSize(resId);
+        // WebView 的 CSS px 对应 dp，需把物理像素换算成 dp
+        final int h = Math.round(height / getResources().getDisplayMetrics().density);
+        webView.post(() -> webView.evaluateJavascript(
+                "document.documentElement.style.setProperty('--safe-top','" + h + "px')", null));
     }
 
     private void loadLocalPage() {
