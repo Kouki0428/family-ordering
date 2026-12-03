@@ -92,15 +92,27 @@ public final class MainActivity extends AppCompatActivity {
         controller.setAppearanceLightStatusBars(true);  // 深色图标
     }
 
-    /** 把状态栏高度注入前端 --safe-top，配合沉浸式透明状态栏避免内容被遮挡 */
+    /** 把状态栏高度与横屏挖孔安全区注入前端 CSS 变量，旋转屏幕时自动更新 */
     private void applyStatusBarInset() {
         int height = 0;
         int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
         if (resId > 0) height = getResources().getDimensionPixelSize(resId);
         // WebView 的 CSS px 对应 dp，需把物理像素换算成 dp
-        final int h = Math.round(height / getResources().getDisplayMetrics().density);
-        webView.post(() -> webView.evaluateJavascript(
-                "document.documentElement.style.setProperty('--safe-top','" + h + "px')", null));
+        final float density = getResources().getDisplayMetrics().density;
+        final int h = Math.round(height / density);
+        // 用监听器代替一次性读取：onCreate 时 WindowInsets 可能尚未就绪，横竖屏切换也需要重新注入
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(webView, (v, insets) -> {
+            var cutout = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            int sl = Math.round(cutout.left / density);
+            int sr = Math.round(cutout.right / density);
+            int st = Math.max(h, Math.round(cutout.top / density));
+            webView.evaluateJavascript(
+                    "document.documentElement.style.setProperty('--safe-top','" + st + "px');"
+                    + "document.documentElement.style.setProperty('--safe-left','" + sl + "px');"
+                    + "document.documentElement.style.setProperty('--safe-right','" + sr + "px');", null);
+            return insets;
+        });
+        androidx.core.view.ViewCompat.requestApplyInsets(webView);
     }
 
     private void loadLocalPage() {

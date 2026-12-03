@@ -16,10 +16,33 @@ api.interceptors.request.use(config => {
   return config
 })
 
-// 拦截器：处理 401 错误
+// ---- 离线缓存：GET 成功时缓存，断网时回退缓存，实现离线浏览 ----
+const CACHE_PREFIX = 'offline:get:'
+const cacheKey = (config: any) => CACHE_PREFIX + (config.url || '') + ':' + JSON.stringify(config.params || {})
+const readCache = (config: any) => {
+  try {
+    const raw = localStorage.getItem(cacheKey(config))
+    return raw ? JSON.parse(raw) : null
+  } catch { return null }
+}
+
+// 拦截器：处理 401 错误 + 离线缓存
 api.interceptors.response.use(
-  response => response,
+  response => {
+    // GET 成功：缓存响应数据（排除登录等敏感接口）
+    const cfg = response.config
+    if (cfg.method === 'get' && cfg.url && !cfg.url.includes('/auth/')) {
+      try { localStorage.setItem(cacheKey(cfg), JSON.stringify(response.data)) } catch { /* 容量满则忽略 */ }
+    }
+    return response
+  },
   error => {
+    const cfg = error.config
+    // 网络错误（无响应）且是 GET：返回本地缓存，允许离线浏览
+    if (!error.response && cfg?.method === 'get') {
+      const cached = readCache(cfg)
+      if (cached !== null) return Promise.resolve({ data: cached, status: 200, config: cfg, headers: {}, statusText: 'offline' })
+    }
     if (error.response?.status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')

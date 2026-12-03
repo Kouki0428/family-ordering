@@ -44,10 +44,12 @@ function bootstrap(): Promise<void> {
       localStorage.setItem('user', JSON.stringify(user))
       const refreshed = await authApi.refresh()
       localStorage.setItem('token', refreshed.access_token)
-    } catch {
-      // token 无效或已过期，清理后进入登录页
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
+    } catch (e: any) {
+      // 仅在明确 token 失效时清理；网络错误（断网）时保留本地登录态，允许离线浏览缓存数据
+      if (e?.response?.status === 401) {
+        localStorage.removeItem('token')
+        localStorage.removeItem('user')
+      }
     }
   })()
   return bootstrapPromise

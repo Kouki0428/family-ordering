@@ -60,8 +60,13 @@ data/
 
 # Temp build cache
 frontend/.tmp-build/
+frontend/.build-tmp/
+frontend/.build-tools/
 .tmp-tools/
 .workbuddy/
+
+# Local Gradle/JDK build caches
+android/.gradle-home/
 
 # Android local build
 android/local.properties

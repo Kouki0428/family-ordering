@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" :title="editing ? '编辑菜品' : '新增菜品'" width="min(440px, 100%)">
+  <el-dialog v-model="visible" :title="editing ? '编辑菜品' : '新增菜品'" width="min(440px, 100%)" class="glass-edit-dialog" align-center>
     <el-form :model="form" label-width="76px">
       <el-form-item label="菜品名称">
         <el-input v-model="form.name" placeholder="给这道菜起个名字" />
@@ -114,3 +114,27 @@ const remove = async () => {
   }
 }
 </script>
+
+<style>
+/* 编辑菜品弹窗：液态玻璃卡片 */
+.glass-edit-dialog.el-dialog {
+  background: linear-gradient(160deg, rgb(255 255 255 / 92%), rgb(233 243 239 / 96%)) !important;
+  border: 1px solid rgb(255 255 255 / 95%) !important;
+  border-radius: var(--radius-menus-and-sheets) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 98%), 0 24px 64px -20px rgb(8 24 38 / 36%) !important;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+.glass-edit-dialog .el-dialog__title { color: var(--ink); font-weight: var(--font-weight-semibold); }
+.glass-edit-dialog .el-dialog__header { padding-bottom: 8px; }
+.glass-edit-dialog .el-dialog__body { padding-top: 6px; }
+.glass-edit-dialog .el-form-item__label { color: var(--ink-soft); }
+.glass-edit-dialog .el-input__wrapper,
+.glass-edit-dialog .el-select__wrapper,
+.glass-edit-dialog .el-textarea__inner {
+  background: rgb(255 255 255 / 55%) !important;
+  border: 1px solid rgb(255 255 255 / 85%) !important;
+  box-shadow: none !important;
+}
+.glass-edit-dialog .el-dialog__footer { padding-top: 6px; }
+</style>

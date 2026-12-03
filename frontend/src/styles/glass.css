@@ -83,6 +83,8 @@ button, a, [role="button"], .capsule-item, .dish, .dish-card, .tabbar, .glass-co
   /* Safe area */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 
   /* 液态玻璃交互时序（StyleKit 规范） */
   --liquid-press: 110ms;
@@ -169,7 +171,7 @@ body::before {
   position: relative;
   z-index: 1;
   min-height: 100vh;
-  padding: calc(var(--spacing-24) + var(--safe-top)) var(--spacing-24) calc(100px + var(--safe-bottom));
+  padding: calc(var(--spacing-24) + var(--safe-top)) calc(var(--spacing-24) + var(--safe-right)) calc(100px + var(--safe-bottom)) calc(var(--spacing-24) + var(--safe-left));
 }
 
 .glass-shell { width: 100%; max-width: var(--page-max-width); margin: 0 auto; }
@@ -700,7 +702,7 @@ body.el-popup-parent--hidden .glass-page .capsule-thumb {
    响应式（沿用项目断点）
    ============================================================ */
 @media (max-width: 720px) {
-  .glass-page { padding: calc(var(--spacing-12) + var(--safe-top)) var(--spacing-12) calc(96px + var(--safe-bottom)); }
+  .glass-page { padding: calc(var(--spacing-12) + var(--safe-top)) calc(var(--spacing-12) + var(--safe-right)) calc(96px + var(--safe-bottom)) calc(var(--spacing-12) + var(--safe-left)); }
   .panel { padding: var(--spacing-16); border-radius: 20px; }
   .menu-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--spacing-8); }
   .dish-media { height: 96px; }
