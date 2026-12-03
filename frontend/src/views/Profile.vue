@@ -204,7 +204,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { authApi, orderApi, settingsApi } from '../api'
+import { authApi, orderApi, settingsApi, offlineSnapshot, offlineSave } from '../api'
 import { useWebSocket } from '../composables/useWebSocket'
 import { setSystemNotifyPref } from '../composables/useNotifications'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
@@ -283,6 +283,12 @@ const monthTicks = computed(() => {
 })
 
 const loadArchive = async () => {
+  const cached = offlineSnapshot('/api/orders/history')
+  if (cached && typeof cached === 'object') {
+    archiveDays.value = cached.days || {}
+    archiveRecords.value = cached.records || []
+    if (cached.users) archiveUsers.value = cached.users
+  }
   try {
     const params: any = { year: archiveYear.value }
     if (archiveUser.value !== null) params.user_id = archiveUser.value
@@ -292,7 +298,8 @@ const loadArchive = async () => {
     archiveDays.value = r.days || {}
     archiveRecords.value = r.records || []
     if (r.users) archiveUsers.value = r.users
-  } catch { /* ignore */ }
+    offlineSave('/api/orders/history', r)
+  } catch { /* 断网时保留缓存 */ }
 }
 const pickDate = (d: string) => { archiveDate.value = archiveDate.value === d ? '' : d; loadArchive() }
 
@@ -320,7 +327,13 @@ const filteredOrders = computed(() => {
 })
 
 const loadOrders = async () => {
-  try { orders.value = await orderApi.listMine() } catch { ElMessage.error('加载历史记录失败') }
+  const cached = offlineSnapshot('/api/orders/mine')
+  if (Array.isArray(cached)) orders.value = cached
+  try {
+    const list = await orderApi.listMine()
+    orders.value = list
+    offlineSave('/api/orders/mine', list)
+  } catch { /* 断网时保留缓存 */ }
 }
 const loadNotify = async () => {
   try {

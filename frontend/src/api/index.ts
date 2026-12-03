@@ -171,6 +171,13 @@ export const settingsApi = {
   saveNotify: (data: any) => api.put('/api/settings/notify', data).then(r => r.data),
 }
 
+/** 同步读取某个 GET 接口的最近缓存（App 启动时先填充界面，再等网络刷新） */
+export const offlineSnapshot = (url: string) => readCache({ url, params: {} })
+/** 显式写入某个 GET 接口的最近缓存，避免拦截器异常时丢失 */
+export const offlineSave = (url: string, data: any) => {
+  try { storeSet(cachePathKey({ url }), JSON.stringify(data)) } catch { /* 忽略 */ }
+}
+
 // WebSocket 连接
 export function createWebSocket(): WebSocket {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'

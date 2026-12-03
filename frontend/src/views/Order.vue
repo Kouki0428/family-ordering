@@ -195,7 +195,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { menuApi, orderApi, usersApi } from '../api'
+import { menuApi, orderApi, usersApi, offlineSnapshot, offlineSave } from '../api'
 import { useWebSocket, showNotification, onlineUsers, wsConnected } from '../composables/useWebSocket'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
@@ -273,17 +273,39 @@ const toClaimItems = computed(() => {
 const toClaimCount = computed(() => toClaimItems.value.length)
 const onlineMembers = computed(() => members.value.filter((m: any) => onlineUsers.value.includes(m.id)))
 
+// 离线时先用原生持久化缓存填充界面，再尝试网络刷新；网络失败也不清空已有数据
+const hydrateFromCache = (url: string, target: { value: any }) => {
+  const cached = offlineSnapshot(url)
+  if (Array.isArray(cached)) target.value = cached
+}
+
 const loadMenus = async () => {
+  hydrateFromCache('/api/menus/', menus)
   try {
     const list = await menuApi.list(selectedMealType.value)
     menus.value = list
+    offlineSave('/api/menus/', list)
     // 切餐段后旧分类可能不存在，重置为「全部」，避免胶囊在失效项与首项之间来回抽动
     const cats = ['全部', ...Array.from(new Set((list || []).map((m: any) => m.category).filter(Boolean)))]
     if (!cats.includes(selectedCategory.value)) selectedCategory.value = '全部'
-  } catch { ElMessage.error('加载菜单失败') }
+  } catch { /* 断网时保留缓存数据，不弹错 */ }
 }
-const loadMine = async () => { try { myOrders.value = await orderApi.listMine() } catch { ElMessage.error('加载报餐记录失败') } }
-const loadToClaim = async () => { try { toClaimOrders.value = await orderApi.listToClaim() } catch { ElMessage.error('加载待认领失败') } }
+const loadMine = async () => {
+  hydrateFromCache('/api/orders/mine', myOrders)
+  try {
+    const list = await orderApi.listMine()
+    myOrders.value = list
+    offlineSave('/api/orders/mine', list)
+  } catch { /* 断网时保留缓存数据 */ }
+}
+const loadToClaim = async () => {
+  hydrateFromCache('/api/orders/to-claim', toClaimOrders)
+  try {
+    const list = await orderApi.listToClaim()
+    toClaimOrders.value = list
+    offlineSave('/api/orders/to-claim', list)
+  } catch { /* 断网时保留缓存数据 */ }
+}
 const mealDefaults: Record<string, string> = { '早餐': '07:00', '午餐': '13:00', '晚餐': '18:00', '夜宵': '00:00' }
 const setTime = (t: string) => { selectedMealTime.value = t }
 const selectMeal = (m: string) => {
@@ -369,7 +391,12 @@ let removeCallback: (() => void) | null = null
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 onMounted(async () => {
   loadMenus(); loadMine(); loadToClaim()
-  try { members.value = await usersApi.listSimple() } catch { /* 忽略 */ }
+  hydrateFromCache('/api/users/simple', members)
+  try {
+    const list = await usersApi.listSimple()
+    members.value = list
+    offlineSave('/api/users/simple', list)
+  } catch { /* 忽略，保留缓存 */ }
   removeCallback = onMessage((data) => {
     if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'order_deleted' || data.type === 'item_rated') {
       loadMine(); loadToClaim()
