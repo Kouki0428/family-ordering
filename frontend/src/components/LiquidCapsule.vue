@@ -14,7 +14,7 @@
       transform 里的 scale 按体积守恒计算——速度越快沿运动方向拉得越长、垂直方向压得越扁。
     -->
     <span
-      v-if="thumbReady && !wrap"
+      v-if="thumbReady"
       ref="thumbEl"
       class="capsule-thumb"
       :style="thumbStyle"

@@ -345,7 +345,7 @@ body::before {
 .capsule-rail.capsule-fit { display: flex; width: 100%; }
 .capsule-rail.capsule-fit .capsule-item { flex: 1 1 0; min-width: 0; }
 /* 换行模式：分类过多时自动折行，滑块改为跟随目标行的 Y 坐标 */
-.capsule-rail.capsule-wrap { flex-wrap: wrap; }
+.capsule-rail.capsule-wrap { flex-wrap: wrap; overflow-x: visible; width: 100%; }
 .capsule-rail.capsule-wrap .capsule-item { flex: 0 0 auto; }
 
 /* dock：浅色液态玻璃——低填充让背景透出，SDF 折射在边缘弯折，细高光勾出厚度 */
