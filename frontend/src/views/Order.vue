@@ -61,7 +61,7 @@
               <span class="chip">{{ order.meal_time || '07:00' }} 用餐</span>
               <span class="my-order-time">{{ formatDate(order.created_at) }}</span>
               <span class="chip" :class="statusClass(order.status)">{{ order.status }}</span>
-              <el-button v-if="order.status !== '已取消'" text type="danger" size="small" class="cancel-btn" @click="cancelOrder(order)">取消</el-button>
+              <el-button v-if="order.status !== '已取消' && order.status !== '已完成'" text type="danger" size="small" class="cancel-btn" @click="cancelOrder(order)">取消</el-button>
             </div>
             <div v-for="(item, i) in order.items" :key="i" class="my-order-item">
               <span>{{ item.name }} × {{ item.quantity }}</span>
@@ -74,6 +74,7 @@
 
       <!-- 吸底购物车 -->
       <div v-if="cart.length" class="cart-bar liquid-glass" @click="cartVisible = true">
+        <span class="liquid-refract" aria-hidden="true" />
         <div class="cart-summary">
           <strong>已选 {{ cartCount }} 份 · {{ cart.length }} 道菜</strong>
           <span>{{ cart.map(i => `${i.name}×${i.quantity}·${assigneeLabel(i)}`).join('，') }}</span>

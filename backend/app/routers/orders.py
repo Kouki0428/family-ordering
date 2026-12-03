@@ -410,6 +410,9 @@ async def cancel_order(
         raise HTTPException(status_code=404, detail="订单不存在")
     if order.cancelled:
         raise HTTPException(status_code=400, detail="订单已取消")
+    # 已完成（全部菜品都做好）的订单不允许取消
+    if _derive_status(order.items or []) == ZONE_DONE:
+        raise HTTPException(status_code=400, detail="订单已完成，不能取消")
 
     order.cancelled = True
     db.commit()

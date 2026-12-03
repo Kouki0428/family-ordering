@@ -249,7 +249,21 @@ function onPointerCancel(e: PointerEvent) { if (pointerId === e.pointerId) finis
 onMounted(() => {
   nextTick(() => measure(true))
   if (rail.value) {
-    observer = new ResizeObserver(() => measure())
+    // 只在几何真正变化时重测；抽屉打开/关闭会引发布局回调但尺寸不变，
+    // 若无条件 measure() 会反复同步写 transform，造成选中胶囊闪烁。
+    let lastGeom = ''
+    const geometry = () => rail.value
+      ? Array.from(rail.value.querySelectorAll<HTMLElement>(':scope > button[data-fluid-option]'))
+          .map(b => `${b.offsetLeft.toFixed(1)}:${b.offsetWidth.toFixed(1)}`).join('|')
+        + `@${rail.value.offsetWidth}`
+      : ''
+    observer = new ResizeObserver(() => {
+      const fresh = geometry()
+      if (fresh === lastGeom) return
+      lastGeom = fresh
+      measure()
+    })
+    lastGeom = geometry()
     observer.observe(rail.value)
     // 观察每个按钮，选项数量/文案变化导致宽度重排时也能及时重算
     itemEls.value.forEach(b => observer?.observe(b))

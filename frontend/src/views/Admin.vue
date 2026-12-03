@@ -57,7 +57,7 @@
                     <el-button v-if="row.status === '待确认'" type="primary" size="small" @click="updateOrderStatus(row.id, '预订')">确认</el-button>
                     <el-button v-if="row.status === '预订'" type="warning" size="small" @click="updateOrderStatus(row.id, '待确认')">退回</el-button>
                     <el-button v-if="row.status !== '已完成' && row.status !== '已取消'" type="success" size="small" @click="updateOrderStatus(row.id, '已完成')">完成</el-button>
-                    <el-button v-if="row.status !== '已取消'" type="danger" size="small" @click="cancelOrder(row.id)">取消</el-button>
+                    <el-button v-if="row.status !== '已完成' && row.status !== '已取消'" type="danger" size="small" @click="cancelOrder(row.id)">取消</el-button>
                   </template>
                 </el-table-column>
               </el-table>

@@ -65,7 +65,7 @@
   --glass-line: rgba(255,255,255,0.46);
   --glass-hi: var(--color-glass-glint);
   /* 真实液态玻璃：SDF 位移折射 + 轻磨砂；Safari 等不支持 url() 时用同文件的 -webkit- 降级 */
-  --glass-blur: url(#lg-refract) blur(4px) saturate(155%);
+  --glass-blur: blur(6px) saturate(155%);
   --glass-shadow: 0 8px 24px rgba(19,37,41,0.12), inset 0 1px 0 rgba(255,255,255,0.72);
   --glass-shadow-lift: 0 16px 40px rgba(19,37,41,0.18), inset 0 1px 0 rgba(255,255,255,0.78);
   --solid-shadow: 0 4px 18px rgba(19,37,41,0.06), inset 0 1px 0 rgba(255,255,255,0.9);
@@ -497,6 +497,19 @@ body::before {
   gap: var(--spacing-12);
   border-radius: var(--radius-buttons-and-navigation);
 }
+/* 确认报餐条：与 dock 同款的接近隐形玻璃 + 边缘真折射（扁长胶囊形状） */
+.cart-bar {
+  background: linear-gradient(160deg, rgb(255 255 255 / 14%), rgb(228 239 235 / 22%));
+  border: 1px solid rgb(255 255 255 / 90%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 98%),
+    inset 0 -1px 0 rgb(37 65 74 / 10%),
+    0 14px 36px -14px rgb(8 24 38 / 26%);
+  backdrop-filter: blur(2px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+}
+.cart-bar::before { padding: 10px; opacity: 0.45; }
+.cart-bar > .liquid-refract { padding: 12px; filter: url(#lg-refract-dock); }
 .cart-summary { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .cart-summary strong { font-size: var(--text-body); }
 .cart-summary span { font-size: var(--text-label); color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50vw; }
