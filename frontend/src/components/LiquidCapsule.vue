@@ -139,14 +139,27 @@ function measure(force = false) {
     center: b.offsetLeft + b.offsetWidth / 2,
     width: b.offsetWidth,
   }))
-  thumbStyle.value = { width: `${rawWidth}px` }
   thumbReady.value = items.length > 0
   const target = items.find(it => String(it.value) === String(props.modelValue)) ?? items[0]
   if (target) {
     if (force) { pos.set(target.center); widthS.set(target.width) }
     else { pos.to(target.center); widthS.to(target.width) }
   }
+  // 同步写入当前位置，不能把 thumbStyle 重置成只剩 width——
+  // 否则要等下一帧 rAF 才恢复 transform，会出现一帧跳到 0 的抽动。
+  applyThumbStyle()
   kick()
+}
+
+function applyThumbStyle() {
+  // StyleKit 体积守恒：沿运动方向拉长，垂直方向按 1/√ 压缩
+  const sx = (widthS.value / rawWidth) * (1 + stretch.value)
+  const sy = 1 / Math.sqrt(1 + stretch.value)
+  thumbStyle.value = {
+    width: `${rawWidth}px`,
+    transform: `translateX(${(pos.value - rawWidth / 2).toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`,
+    '--fluid-press': press.value.toFixed(3),
+  }
 }
 
 function frame(ts: number) {
@@ -161,14 +174,7 @@ function frame(ts: number) {
     stretch.step(dt)
     press.step(dt)
   }
-  // StyleKit 体积守恒：沿运动方向拉长，垂直方向按 1/√ 压缩
-  const sx = (widthS.value / rawWidth) * (1 + stretch.value)
-  const sy = 1 / Math.sqrt(1 + stretch.value)
-  thumbStyle.value = {
-    width: `${rawWidth}px`,
-    transform: `translateX(${(pos.value - rawWidth / 2).toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`,
-    '--fluid-press': press.value.toFixed(3),
-  }
+  applyThumbStyle()
   if ([pos, widthS, press, stretch].some(s => !s.settled)) raf = requestAnimationFrame(frame)
   else { lastTs = 0; running = false }
 }
@@ -254,5 +260,12 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   if (releaseTimer) clearTimeout(releaseTimer)
 })
-watch([() => props.options, activeIndex], () => nextTick(() => measure()))
+// 区分两种变化：选项列表本身变化（如切餐段导致分类重排）→ 瞬间定位，不抽动；
+// 同一列表内点击切换选中项 → 保留弹簧动效。
+let lastOptions: Option[] | null = null
+watch([() => props.options, activeIndex], ([opts]) => {
+  const listChanged = opts !== lastOptions
+  lastOptions = opts
+  nextTick(() => measure(listChanged))
+})
 </script>

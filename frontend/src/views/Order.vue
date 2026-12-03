@@ -82,8 +82,6 @@
       </div>
     </div>
 
-    <MobileTabbar active="order" />
-
     <!-- 购物车：每道菜指定用餐人 -->
     <el-drawer v-model="cartVisible" title="报餐购物车" direction="rtl" size="min(420px, 100%)">
       <div v-if="!cart.length" class="empty">购物车是空的</div>
@@ -152,7 +150,6 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { menuApi, orderApi, usersApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
-import MobileTabbar from '../components/MobileTabbar.vue'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 
 const router = useRouter()
@@ -204,7 +201,15 @@ const toClaimItems = computed(() => {
 })
 const toClaimCount = computed(() => toClaimItems.value.length)
 
-const loadMenus = async () => { try { menus.value = await menuApi.list(selectedMealType.value) } catch { ElMessage.error('加载菜单失败') } }
+const loadMenus = async () => {
+  try {
+    const list = await menuApi.list(selectedMealType.value)
+    menus.value = list
+    // 切餐段后旧分类可能不存在，重置为「全部」，避免胶囊在失效项与首项之间来回抽动
+    const cats = ['全部', ...Array.from(new Set((list || []).map((m: any) => m.category).filter(Boolean)))]
+    if (!cats.includes(selectedCategory.value)) selectedCategory.value = '全部'
+  } catch { ElMessage.error('加载菜单失败') }
+}
 const loadMine = async () => { try { myOrders.value = await orderApi.listMine() } catch { ElMessage.error('加载报餐记录失败') } }
 const loadToClaim = async () => { try { toClaimOrders.value = await orderApi.listToClaim() } catch { ElMessage.error('加载待认领失败') } }
 const mealDefaults: Record<string, string> = { '早餐': '07:00', '午餐': '13:00', '晚餐': '18:00', '夜宵': '00:00' }

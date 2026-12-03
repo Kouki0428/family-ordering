@@ -37,8 +37,6 @@
         </section>
       </div>
     </div>
-
-    <MobileTabbar active="kitchen" />
   </div>
 </template>
 
@@ -48,7 +46,6 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { orderApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
-import MobileTabbar from '../components/MobileTabbar.vue'
 
 const router = useRouter()
 const { onMessage } = useWebSocket()

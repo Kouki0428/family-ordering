@@ -1,15 +1,40 @@
 <template>
   <div id="app">
-    <router-view />
+    <router-view v-slot="{ Component }">
+      <Transition name="page" mode="out-in">
+        <component :is="Component" :key="route.path" />
+      </Transition>
+    </router-view>
+    <!-- 全局单例 dock：切页不重建，滑块连续移动，不会偏移/闪一下 -->
+    <MobileTabbar v-if="showDock" :active="dockActive" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import MobileTabbar from './components/MobileTabbar.vue'
+
+const route = useRoute()
+const showDock = computed(() => route.path !== '/login')
+const dockActive = computed(() => {
+  const name = route.name
+  return name === 'kitchen' || name === 'admin' || name === 'profile' ? String(name) : 'order'
+})
 </script>
 
 <style>
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* 页面切换：先淡出上移，再淡入轻微上浮，避免生硬跳变 */
+.page-leave-active { transition: opacity 140ms ease, transform 140ms ease; }
+.page-enter-active { transition: opacity 240ms ease, transform 240ms cubic-bezier(.22, .8, .28, 1); }
+.page-enter-from { opacity: 0; transform: translateY(10px) scale(.996); }
+.page-leave-to { opacity: 0; transform: translateY(-6px); }
+@media (prefers-reduced-motion: reduce) {
+  .page-leave-active, .page-enter-active { transition: none; }
 }
 </style>

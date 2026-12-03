@@ -45,8 +45,6 @@
         </div>
       </div>
     </div>
-
-    <MobileTabbar active="profile" />
   </div>
 </template>
 
@@ -56,7 +54,6 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { orderApi } from '../api'
 import { useWebSocket } from '../composables/useWebSocket'
-import MobileTabbar from '../components/MobileTabbar.vue'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 
 const router = useRouter()

@@ -87,8 +87,6 @@
       </div>
     </div>
 
-    <MobileTabbar active="admin" />
-
     <el-dialog v-model="menuDialogVisible" :title="editingMenu ? '编辑菜品' : '新增菜品'">
       <el-form :model="menuForm" label-width="80px">
         <el-form-item label="菜品名称"><el-input v-model="menuForm.name" /></el-form-item>
@@ -121,7 +119,6 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { menuApi, orderApi, authApi, usersApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import ImageUpload from '../components/ImageUpload.vue'
-import MobileTabbar from '../components/MobileTabbar.vue'
 
 const router = useRouter()
 const { onMessage } = useWebSocket()
