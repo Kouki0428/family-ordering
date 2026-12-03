@@ -2,6 +2,16 @@
    液态玻璃 — 风格令牌
    纸白画布 + 稳定实色正文 + 悬浮玻璃控件（含边缘折射）
    ============================================================ */
+
+/* 触控/点击不出现蓝色高亮块，非输入元素长按不选中出蓝框 */
+html, body { -webkit-tap-highlight-color: transparent; }
+*, *::before, *::after { -webkit-tap-highlight-color: transparent; }
+::selection { background: rgb(85 123 121 / 22%); color: var(--color-ink); }
+button, a, [role="button"], .capsule-item, .dish, .dish-card, .tabbar, .glass-confirm {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 :root {
   color-scheme: light;
 
