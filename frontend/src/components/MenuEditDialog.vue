@@ -93,7 +93,9 @@ const save = async () => {
 }
 
 const remove = async () => {
-  await ElMessageBox.confirm('确定删除这道菜？', '提示')
+  await ElMessageBox.confirm('确定删除这道菜？', '提示', {
+    confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning',
+  })
   try {
     await menuApi.delete(props.editMenu.id)
     ElMessage.success('已删除')

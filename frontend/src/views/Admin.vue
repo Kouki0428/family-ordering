@@ -158,7 +158,7 @@ const saveMenu = async () => {
   } catch { ElMessage.error('保存失败') }
 }
 const deleteMenu = async (id: number) => {
-  await ElMessageBox.confirm('确定删除？', '提示')
+  await ElMessageBox.confirm('确定删除？', '提示', { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' })
   try { await menuApi.delete(id); ElMessage.success('已删除'); loadMenus() } catch { ElMessage.error('删除失败') }
 }
 const updateOrderStatus = async (id: number, status: string) => {
@@ -198,7 +198,7 @@ const updateUserRole = async (id: number, role: 'is_admin', value: boolean) => {
   catch (e: any) { ElMessage.error(e.response?.data?.detail || '更新失败'); loadUsers() }
 }
 const deleteUser = async (id: number) => {
-  await ElMessageBox.confirm('确定删除该用户？', '提示')
+  await ElMessageBox.confirm('确定删除该用户？', '提示', { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' })
   try { await usersApi.delete(id); ElMessage.success('已删除'); loadUsers() }
   catch (e: any) { ElMessage.error(e.response?.data?.detail || '删除失败') }
 }
