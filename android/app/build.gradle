@@ -2,6 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
+// 正式签名密码只从本地 local.properties 读取，不写进版本库
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file('local.properties')
+if (keystorePropsFile.exists()) {
+    keystoreProps.load(new FileInputStream(keystorePropsFile))
+}
+
 android {
     namespace 'com.family.ordering'
     compileSdk 34
@@ -14,8 +21,18 @@ android {
         versionName '1.0.0'
     }
 
+    signingConfigs {
+        release {
+            storeFile rootProject.file('keystores/family-ordering.jks')
+            storePassword keystoreProps.getProperty('RELEASE_STORE_PASSWORD')
+            keyAlias 'family-ordering'
+            keyPassword keystoreProps.getProperty('RELEASE_KEY_PASSWORD')
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
