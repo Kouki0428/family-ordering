@@ -210,6 +210,7 @@ let pointerId: number | null = null
 let startX = 0
 let offset = 0
 let moved = false
+let pendingItem: Item | undefined  // 本次交互的目标项（含行 Y 信息），避免换行后按 X 找错行
 
 function onPointerDown(e: PointerEvent) {
   if (e.button !== 0 || pointerId !== null || !items.length) return
@@ -224,6 +225,7 @@ function onPointerDown(e: PointerEvent) {
   pointerId = e.pointerId
   moved = false
   const chosen = onThumb ? current : nearest(x, y)
+  pendingItem = chosen
   if (chosen) { pos.to(chosen.center); widthS.to(chosen.width); posY.to(chosen.top); heightS.to(chosen.height) }
   press.to(1, 0.22, 0.18)
   rail.value.setPointerCapture(e.pointerId)
@@ -246,7 +248,7 @@ function onPointerMove(e: PointerEvent) {
   const hoverY = localY(e.clientY)
   const near = nearest(x, hoverY)
   widthS.to(near?.width ?? rawWidth, 0.16, 0)
-  if (near) { posY.to(near.top, 0.16, 0); heightS.to(near.height, 0.16, 0) }
+  if (near) { pendingItem = near; posY.to(near.top, 0.16, 0); heightS.to(near.height, 0.16, 0) }
   kick()
 }
 function finishPointer(commit: boolean) {
@@ -256,12 +258,13 @@ function finishPointer(commit: boolean) {
   if (rail.value?.hasPointerCapture(pid)) rail.value.releasePointerCapture(pid)
   dragging.value = false
   if (commit) {
-    const chosen = nearest(pos.target)
+    const chosen = pendingItem ?? nearest(pos.target)
     if (chosen && String(chosen.value) !== String(props.modelValue)) {
       emit('update:modelValue', chosen.value)
     }
   }
-  const target = items.find(it => String(it.value) === String(props.modelValue)) ?? nearest(pos.value)
+  pendingItem = undefined
+  const target = items.find(it => String(it.value) === String(props.modelValue)) ?? nearest(pos.value, posY.value)
   if (target) {
     pos.to(target.center, 0.42, 0.24); widthS.to(target.width, 0.42, 0.24)
     posY.to(target.top, 0.42, 0.24); heightS.to(target.height, 0.42, 0.24)
