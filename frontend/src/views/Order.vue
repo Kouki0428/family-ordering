@@ -12,7 +12,7 @@
             </button>
           </template>
           <div class="online-list">
-            <div v-if="!wsConnected" class="empty">连接已断开，正在重试…</div>
+            <div v-if="!wsConnected" class="empty">当前离线，正在显示缓存数据</div>
             <div v-for="m in onlineMembers" :key="m.id" class="online-member">
               <span class="online-dot on" /><span>{{ m.name }}</span>
             </div>
@@ -278,6 +278,14 @@ const hydrateFromCache = (url: string, target: { value: any }) => {
   const cached = offlineSnapshot(url)
   if (Array.isArray(cached)) target.value = cached
 }
+// 前台断网时立即用缓存重新填满，避免刷新请求把界面数据带走
+const hydrateAllFromCache = () => {
+  hydrateFromCache('/api/menus/', menus)
+  hydrateFromCache('/api/orders/mine', myOrders)
+  hydrateFromCache('/api/orders/to-claim', toClaimOrders)
+  hydrateFromCache('/api/users/simple', members)
+}
+const handleOffline = () => hydrateAllFromCache()
 
 const loadMenus = async () => {
   hydrateFromCache('/api/menus/', menus)
@@ -390,8 +398,9 @@ const formatDate = (d: string) => new Date(d).toLocaleString('zh-CN', { month: '
 let removeCallback: (() => void) | null = null
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 onMounted(async () => {
+  hydrateAllFromCache()
+  window.addEventListener('offline', handleOffline)
   loadMenus(); loadMine(); loadToClaim()
-  hydrateFromCache('/api/users/simple', members)
   try {
     const list = await usersApi.listSimple()
     members.value = list
@@ -415,9 +424,14 @@ onMounted(async () => {
       else if (data.type === 'order_cancelled') showNotification('订单取消', `订单 #${data.data?.order?.id} 已取消`, 'warning', 'order_cancelled')
     }
   })
-  refreshTimer = setInterval(() => { loadMine(); loadToClaim() }, 30000)
+  refreshTimer = setInterval(() => {
+    // 断网时不再发无效请求，避免覆盖已显示的缓存数据
+    if (navigator.onLine === false) return
+    loadMine(); loadToClaim()
+  }, 30000)
 })
 onUnmounted(() => {
+  window.removeEventListener('offline', handleOffline)
   if (removeCallback) removeCallback()
   if (refreshTimer) clearInterval(refreshTimer)
 })
