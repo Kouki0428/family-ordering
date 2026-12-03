@@ -280,91 +280,103 @@ body::before {
 .panel-title .hint { font-size: var(--text-label); font-weight: var(--font-weight-regular); color: var(--ink-faint); }
 
 /* ============================================================
-   分段控件 / 筛选胶囊：着色玻璃
+   共用滑块胶囊（LiquidCapsule）
+   一块玻璃外壳 + 一块移动的选中胶囊；按压轻压 → 沿方向伸展 → 阻尼回弹
    ============================================================ */
-.segment, .category-filter, .time-quick, .filter-tabs {
-  display: inline-flex;
-  gap: var(--spacing-4);
-  padding: var(--spacing-4);
-  border-radius: var(--radius-search-and-segmented-controls);
-  background: rgba(228, 239, 235, 0.42);
-  border: 1px solid rgba(255,255,255,0.7);
-  box-shadow: inset 0 1px 3px rgba(19,37,41,0.08), var(--glass-shadow);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  flex-wrap: wrap;
-}
-.segment.liquid-glass, .category-filter.liquid-glass, .time-quick.liquid-glass, .filter-tabs.liquid-glass { --liquid-edge: 8px; }
-.segment button, .category-filter button, .time-quick button, .filter-tabs button {
+.capsule-rail {
   position: relative;
-  overflow: hidden;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-4);
+  padding: var(--spacing-8);
+  border-radius: var(--radius-buttons-and-navigation);
   isolation: isolate;
-  border: 1px solid rgba(255,255,255,0.62);
+}
+.capsule-rail.capsule-block { display: flex; width: 100%; }
+
+/* 外壳：单层着色玻璃，不加折射伪层，避免多层描边叠出实心色带 */
+.capsule-rail.capsule-dark {
+  background-color: rgb(37 65 74 / 88%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 32%), 0 8px 24px -18px rgb(8 24 38 / 55%);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+.capsule-rail.capsule-light {
+  background: rgba(228, 239, 235, 0.5);
+  border: 1px solid rgba(255,255,255,0.7);
+  box-shadow: inset 0 1px 3px rgba(19,37,41,0.06);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+/* 共用选中胶囊：半透明薄层 + 内高光，位置实测、随选项移动 */
+.capsule-thumb {
+  position: absolute;
+  z-index: -1;
+  top: var(--spacing-8);
+  bottom: var(--spacing-8);
+  left: 0;
+  border-radius: var(--radius-buttons-and-navigation);
+  pointer-events: none;
+  transform-origin: center center;
+  transition: transform var(--liquid-release, 420ms cubic-bezier(.26,1.55,.52,1)),
+              width var(--liquid-release, 420ms cubic-bezier(.26,1.55,.52,1));
+}
+.capsule-dark .capsule-thumb {
+  background: var(--liquid-selection);
+  box-shadow: inset 0 1px 0 var(--liquid-glint);
+}
+.capsule-light .capsule-thumb {
+  background: rgba(37, 65, 74, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.92);
+}
+
+/* 沿运动方向伸展 → 阻尼回弹（StyleKit 压力/运动/释放） */
+@media (prefers-reduced-motion: no-preference) {
+  .capsule-thumb.thumb-stretch.stretch-next { animation: capsule-stretch-next 420ms cubic-bezier(.26, 1.55, .52, 1); }
+  .capsule-thumb.thumb-stretch.stretch-prev { animation: capsule-stretch-prev 420ms cubic-bezier(.26, 1.55, .52, 1); }
+}
+@keyframes capsule-stretch-next {
+  0%   { transform: translateX(var(--tx, 0)) scale(1, 1); }
+  35%  { transform: translateX(var(--tx, 0)) scale(1.16, .86); }
+  70%  { transform: translateX(var(--tx, 0)) scale(.96, 1.04); }
+  100% { transform: translateX(var(--tx, 0)) scale(1, 1); }
+}
+@keyframes capsule-stretch-prev {
+  0%   { transform: translateX(var(--tx, 0)) scale(1, 1); }
+  35%  { transform: translateX(var(--tx, 0)) scale(1.16, .86); }
+  70%  { transform: translateX(var(--tx, 0)) scale(.96, 1.04); }
+  100% { transform: translateX(var(--tx, 0)) scale(1, 1); }
+}
+
+.capsule-item {
+  position: relative;
+  flex: 0 0 auto;
+  border: 0;
   cursor: pointer;
   padding: var(--spacing-12) var(--spacing-16);
   min-height: 44px;
   border-radius: var(--radius-buttons-and-navigation);
   font: inherit;
   font-size: var(--text-body);
-  color: var(--color-ink);
-  background: rgba(252,252,250,0.5);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 3px 10px rgba(19,37,41,0.07);
-  backdrop-filter: blur(12px) saturate(160%);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
-  transition: transform var(--liquid-press) ease, background-color var(--liquid-release),
-              border-color var(--liquid-release), color 160ms ease, box-shadow var(--liquid-release);
   white-space: nowrap;
+  background: transparent;
+  transition: transform var(--liquid-release, 420ms cubic-bezier(.26,1.55,.52,1)), color 160ms ease;
 }
+.capsule-block .capsule-item { flex: 1 1 0; min-width: 0; }
+.capsule-dark .capsule-item { color: #FFFFFF; font-size: var(--text-label); letter-spacing: var(--tracking-label); }
+.capsule-light .capsule-item { color: var(--color-ink); }
+.capsule-item.active { font-weight: var(--font-weight-medium); }
 @media (prefers-reduced-motion: no-preference) {
-  .segment button:active:not(:disabled), .category-filter button:active:not(:disabled),
-  .time-quick button:active:not(:disabled), .filter-tabs button:active:not(:disabled) {
+  .capsule-item:active:not(:disabled) {
     transform: scale(.97, .92);
-    transition-duration: var(--liquid-press);
+    transition-duration: var(--liquid-press, 110ms);
   }
+  .el-button:active, .dish-add:active { transform: scale(.97, .92); transition-duration: var(--liquid-press); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .segment button, .category-filter button, .time-quick button, .filter-tabs button { transition: none; }
-}
-/* 胶囊曲面边带：定向渐变模拟弯折 */
-.segment button::before, .category-filter button::before,
-.time-quick button::before, .filter-tabs button::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  padding: 1px;
-  background: linear-gradient(160deg,
-    rgba(255,255,255,0.95) 0%,
-    rgba(228,239,235,0.45) 22%,
-    rgba(255,255,255,0.05) 50%,
-    rgba(37,65,74,0.14) 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-}
-/* 胶囊上缘高光 */
-.segment button::after, .category-filter button::after,
-.time-quick button::after, .filter-tabs button::after {
-  content: '';
-  position: absolute;
-  left: 12%; right: 12%; top: 0;
-  height: 1px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.95), transparent);
-}
-.segment button.active, .category-filter button.active, .time-quick button.active, .filter-tabs button.active {
-  color: var(--color-ink);
-  /* 规范：选中是半透明薄层 + 内高光，不是实心块 */
-  background: var(--liquid-selection);
-  border-color: var(--liquid-glint);
-  box-shadow: inset 0 1px 0 var(--liquid-glint), 0 4px 14px rgba(8,24,38,0.14);
-  font-weight: var(--font-weight-medium);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .el-button:active, .dish-add:active { transform: scale(.97, .92); transition-duration: var(--liquid-press); }
+  .capsule-thumb { transition: none; }
 }
 
 /* 统一焦点环：2px 高对比，不用发光 */
@@ -455,69 +467,18 @@ body::before {
 .cart-summary span { font-size: var(--text-label); color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50vw; }
 
 /* ============================================================
-   底部 Dock：主导航液态玻璃胶囊
+   底部 Dock：只负责定位，玻璃面与滑块由 LiquidCapsule 提供
    ============================================================ */
 .tabbar {
-  display: flex;
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(14px + var(--safe-bottom));
   width: min(460px, calc(100% - 24px));
-  min-height: 60px;
   z-index: 40;
-  padding: var(--spacing-8) var(--spacing-8);
-  border-radius: var(--radius-buttons-and-navigation);
-  /* 浅色场景下提高着色浓度，保证白字对比（规范：bright scene → stronger tint） */
-  background-color: rgb(37 65 74 / 90%);
-  border: 1px solid rgb(255 255 255 / 28%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 8px 24px -18px rgb(8 24 38 / 55%);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
 }
-/* 共用选中滑块：半透明白，非实心；弹簧过冲移动 */
-.tabbar .tab-thumb {
-  position: absolute;
-  top: var(--spacing-8);
-  bottom: var(--spacing-8);
-  left: var(--spacing-8);
-  width: 25%;
-  border-radius: var(--radius-buttons-and-navigation);
-  background: rgb(255 255 255 / 18%);
-  border: 1px solid rgb(255 255 255 / 30%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 62%), 0 4px 14px rgb(8 24 38 / 18%);
-  pointer-events: none;
-  transition: transform var(--liquid-release, 420ms cubic-bezier(.26,1.55,.52,1));
-}
-.tabbar .tab {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: var(--spacing-8) var(--spacing-4);
-  border: 0;
-  background: transparent;
-  color: #FFFFFF;
-  font-size: var(--text-label);
-  letter-spacing: var(--tracking-label);
-  cursor: pointer;
-  border-radius: var(--radius-buttons-and-navigation);
-  transition: transform 110ms ease, color 160ms ease;
-}
-.tabbar .tab .ic { font-size: 19px; line-height: 1; }
-.tabbar .tab.active { color: #FFFFFF; font-weight: var(--font-weight-medium); }
-@media (prefers-reduced-motion: no-preference) {
-  .tabbar .tab { transition: transform 110ms ease, color 160ms ease; }
-  .tabbar .tab:active:not(:disabled) { transform: scale(.97, .92); transition-duration: var(--liquid-press, 110ms); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tabbar .tab-thumb { transition: none; }
-}
+.tabbar .capsule-rail { min-height: 60px; align-items: center; }
+.tabbar .capsule-item { flex-direction: row; }
 
 /* ============================================================
    登录

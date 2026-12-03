@@ -14,9 +14,12 @@
       <!-- 餐段 -->
       <div class="panel glass glass-lip">
         <h2 class="panel-title">选择餐段</h2>
-        <div class="segment liquid-glass">
-          <button v-for="m in meals" :key="m.value" :class="{ active: selectedMealType === m.value }" @click="selectMeal(m.value)">{{ m.icon }} {{ m.label }}</button>
-        </div>
+        <LiquidCapsule
+          tone="light"
+          :options="mealOptions"
+          :model-value="selectedMealType"
+          @update:model-value="selectMeal"
+        />
       </div>
 
       <!-- 菜单 -->
@@ -25,9 +28,13 @@
           <h2 class="panel-title">{{ selectedMealType }}菜单 <span class="hint">点 + 加入，点菜品可编辑</span></h2>
           <el-button size="small" type="primary" @click="openAdd">+ 新增菜品</el-button>
         </div>
-        <div class="category-filter">
-          <button v-for="c in categoryFilters" :key="c" :class="{ active: selectedCategory === c }" @click="selectedCategory = c">{{ c }}</button>
-        </div>
+        <LiquidCapsule
+          class="filter-capsule"
+          tone="light"
+          :options="categoryOptions"
+          :model-value="selectedCategory"
+          @update:model-value="selectedCategory = $event as string"
+        />
         <div class="menu-grid">
           <div v-for="menu in filteredMenus" :key="menu.id" class="dish" @click="openEdit(menu)">
             <div class="dish-media"><img :src="menu.image_url || defaultImage" :alt="menu.name" /></div>
@@ -101,9 +108,12 @@
       <div class="cart-footer">
         <div class="checkout-time">
           <span class="time-label">用餐时间</span>
-          <div class="time-quick">
-            <button v-for="t in quickTimes" :key="t" :class="{ active: selectedMealTime === t }" @click="setTime(t)">{{ t }}</button>
-          </div>
+          <LiquidCapsule
+            tone="light"
+            :options="timeOptions"
+            :model-value="selectedMealTime"
+            @update:model-value="setTime($event as string)"
+          />
           <el-time-picker
             v-model="timePicker"
             format="HH:mm"
@@ -143,6 +153,7 @@ import { menuApi, orderApi, usersApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
 import MobileTabbar from '../components/MobileTabbar.vue'
+import LiquidCapsule from '../components/LiquidCapsule.vue'
 
 const router = useRouter()
 const { onMessage } = useWebSocket()
@@ -168,10 +179,13 @@ const meals = [
   { label: '晚餐', value: '晚餐', icon: '🌙' },
   { label: '夜宵', value: '夜宵', icon: '🌃' },
 ]
+const mealOptions = computed(() => meals.map(m => ({ value: m.value, label: m.label })))
+const timeOptions = computed(() => quickTimes.map(t => ({ value: t, label: t })))
 const defaultImage = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"><rect fill="%23ece7dd" width="200" height="150"/><text x="100" y="80" font-size="15" fill="%23a89f8e" text-anchor="middle">家的味道</text></svg>'
 
 const selectedCategory = ref('全部')
 const categoryFilters = computed(() => ['全部', ...Array.from(new Set(menus.value.map(m => m.category).filter(Boolean)))])
+const categoryOptions = computed(() => categoryFilters.value.map(c => ({ value: c, label: c })))
 const filteredMenus = computed(() => selectedCategory.value === '全部'
   ? menus.value
   : menus.value.filter(m => m.category === selectedCategory.value))
@@ -279,9 +293,8 @@ onUnmounted(() => {
 .claim-banner p { margin: 3px 0 0; font-size: var(--text-label); color: var(--ink-soft); }
 .claim-arrow { margin-left: auto; font-size: 22px; color: var(--ink-faint); }
 .checkout-time { display: flex; align-items: center; gap: var(--spacing-8); flex-wrap: wrap; padding: var(--spacing-8) var(--spacing-12); border-radius: var(--r-sm); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.08); }
-.category-filter { margin-bottom: var(--spacing-16); }
+.filter-capsule { margin-bottom: var(--spacing-16); }
 .time-label { font-size: var(--text-body); color: var(--ink-soft); white-space: nowrap; }
-.time-quick button { padding: var(--spacing-8) var(--spacing-12); min-height: 40px; }
 .time-picker { width: 112px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin-bottom: var(--spacing-16); }
 .panel-head .panel-title { margin-bottom: 0; }

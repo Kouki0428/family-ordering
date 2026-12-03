@@ -16,9 +16,12 @@
       <div class="panel glass glass-lip">
         <div class="panel-head">
           <h2 class="panel-title">历史报餐 <span class="hint">{{ orders.length }} 单</span></h2>
-          <div class="filter-tabs">
-            <button v-for="f in filters" :key="f" :class="{ active: activeFilter === f }" @click="activeFilter = f">{{ f }}</button>
-          </div>
+          <LiquidCapsule
+            tone="light"
+            :options="filterOptions"
+            :model-value="activeFilter"
+            @update:model-value="activeFilter = $event as string"
+          />
         </div>
         <div v-if="!filteredOrders.length" class="empty">没有相关记录</div>
         <div v-else class="history-list">
@@ -54,6 +57,7 @@ import { ElMessage } from 'element-plus'
 import { orderApi } from '../api'
 import { useWebSocket } from '../composables/useWebSocket'
 import MobileTabbar from '../components/MobileTabbar.vue'
+import LiquidCapsule from '../components/LiquidCapsule.vue'
 
 const router = useRouter()
 const { onMessage } = useWebSocket()
@@ -62,6 +66,7 @@ const isAdmin = computed(() => !!user.value.is_admin)
 const orders = ref<any[]>([])
 const activeFilter = ref('全部')
 const filters = ['全部', '进行中', '已完成', '已取消']
+const filterOptions = filters.map(f => ({ value: f, label: f }))
 
 const filteredOrders = computed(() => {
   if (activeFilter.value === '全部') return orders.value
