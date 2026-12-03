@@ -73,6 +73,13 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
+  /* 液态玻璃交互时序（StyleKit 规范） */
+  --liquid-press: 110ms;
+  --liquid-release: 420ms cubic-bezier(.26, 1.55, .52, 1);
+  --liquid-selection: rgb(255 255 255 / 18%);
+  --liquid-glint: rgb(255 255 255 / 62%);
+  --liquid-rim: rgb(255 255 255 / 25%);
+
   /* Element Plus 主题对齐 */
   --el-color-primary: var(--color-focus);
   --el-color-success: var(--teal);
@@ -304,8 +311,19 @@ body::before {
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 3px 10px rgba(19,37,41,0.07);
   backdrop-filter: blur(12px) saturate(160%);
   -webkit-backdrop-filter: blur(12px) saturate(160%);
-  transition: transform 110ms ease, background-color 160ms ease, color 160ms ease;
+  transition: transform var(--liquid-press) ease, background-color var(--liquid-release),
+              border-color var(--liquid-release), color 160ms ease, box-shadow var(--liquid-release);
   white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .segment button:active:not(:disabled), .category-filter button:active:not(:disabled),
+  .time-quick button:active:not(:disabled), .filter-tabs button:active:not(:disabled) {
+    transform: scale(.97, .92);
+    transition-duration: var(--liquid-press);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .segment button, .category-filter button, .time-quick button, .filter-tabs button { transition: none; }
 }
 /* 胶囊曲面边带：定向渐变模拟弯折 */
 .segment button::before, .category-filter button::before,
@@ -338,15 +356,15 @@ body::before {
   background: linear-gradient(90deg, transparent, rgba(255,255,255,0.95), transparent);
 }
 .segment button.active, .category-filter button.active, .time-quick button.active, .filter-tabs button.active {
-  color: #FFFFFF;
-  background: rgba(85,123,121,0.82);
-  border-color: rgba(255,255,255,0.5);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 6px 18px rgba(85,123,121,0.3);
+  color: var(--color-ink);
+  /* 规范：选中是半透明薄层 + 内高光，不是实心块 */
+  background: var(--liquid-selection);
+  border-color: var(--liquid-glint);
+  box-shadow: inset 0 1px 0 var(--liquid-glint), 0 4px 14px rgba(8,24,38,0.14);
   font-weight: var(--font-weight-medium);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .segment button:active, .category-filter button:active, .time-quick button:active, .filter-tabs button:active,
-  .tabbar .tab:active, .el-button:active, .dish-add:active { transform: scale(0.96); }
+  .el-button:active, .dish-add:active { transform: scale(.97, .92); transition-duration: var(--liquid-press); }
 }
 
 /* 统一焦点环：2px 高对比，不用发光 */
@@ -450,8 +468,29 @@ body::before {
   z-index: 40;
   padding: var(--spacing-8) var(--spacing-8);
   border-radius: var(--radius-buttons-and-navigation);
+  /* 浅色场景下提高着色浓度，保证白字对比（规范：bright scene → stronger tint） */
+  background-color: rgb(37 65 74 / 90%);
+  border: 1px solid rgb(255 255 255 / 28%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 8px 24px -18px rgb(8 24 38 / 55%);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+/* 共用选中滑块：半透明白，非实心；弹簧过冲移动 */
+.tabbar .tab-thumb {
+  position: absolute;
+  top: var(--spacing-8);
+  bottom: var(--spacing-8);
+  left: var(--spacing-8);
+  width: 25%;
+  border-radius: var(--radius-buttons-and-navigation);
+  background: rgb(255 255 255 / 18%);
+  border: 1px solid rgb(255 255 255 / 30%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 62%), 0 4px 14px rgb(8 24 38 / 18%);
+  pointer-events: none;
+  transition: transform var(--liquid-release, 420ms cubic-bezier(.26,1.55,.52,1));
 }
 .tabbar .tab {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -459,20 +498,25 @@ body::before {
   justify-content: center;
   gap: 3px;
   min-height: 44px;
+  min-width: 44px;
   padding: var(--spacing-8) var(--spacing-4);
   border: 0;
   background: transparent;
-  color: var(--ink-soft);
+  color: #FFFFFF;
   font-size: var(--text-label);
   letter-spacing: var(--tracking-label);
   cursor: pointer;
   border-radius: var(--radius-buttons-and-navigation);
-  transition: transform 110ms ease, background-color 260ms cubic-bezier(.2,.8,.2,1), color 160ms ease;
+  transition: transform 110ms ease, color 160ms ease;
 }
 .tabbar .tab .ic { font-size: 19px; line-height: 1; }
-.tabbar .tab.active { color: #FFFFFF; background: var(--color-focus); font-weight: var(--font-weight-medium); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
+.tabbar .tab.active { color: #FFFFFF; font-weight: var(--font-weight-medium); }
 @media (prefers-reduced-motion: no-preference) {
-  .tabbar .tab { transition: transform 110ms ease, background-color 420ms cubic-bezier(.22,1,.36,1), color 160ms ease; }
+  .tabbar .tab { transition: transform 110ms ease, color 160ms ease; }
+  .tabbar .tab:active:not(:disabled) { transform: scale(.97, .92); transition-duration: var(--liquid-press, 110ms); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabbar .tab-thumb { transition: none; }
 }
 
 /* ============================================================
