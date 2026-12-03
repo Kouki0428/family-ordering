@@ -201,11 +201,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { authApi, orderApi, settingsApi, offlineSnapshot, offlineSave } from '../api'
 import { useWebSocket } from '../composables/useWebSocket'
+import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 import { setSystemNotifyPref } from '../composables/useNotifications'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 import { isNativeApp, openNativeSettings } from '../utils/native'
@@ -299,7 +300,7 @@ const loadArchive = async () => {
     archiveRecords.value = r.records || []
     if (r.users) archiveUsers.value = r.users
     offlineSave('/api/orders/history', r)
-  } catch { /* 断网时保留缓存 */ }
+  } catch { markNasOffline(); /* 断网时保留缓存 */ }
 }
 const pickDate = (d: string) => { archiveDate.value = archiveDate.value === d ? '' : d; loadArchive() }
 
@@ -333,8 +334,19 @@ const loadOrders = async () => {
     const list = await orderApi.listMine()
     orders.value = list
     offlineSave('/api/orders/mine', list)
-  } catch { /* 断网时保留缓存 */ }
+  } catch { markNasOffline(); /* 断网时保留缓存 */ }
 }
+watch(nasReachable, (ok) => {
+  if (ok) return
+  const cachedOrders = offlineSnapshot('/api/orders/mine')
+  if (Array.isArray(cachedOrders)) orders.value = cachedOrders
+  const cachedArchive = offlineSnapshot('/api/orders/history')
+  if (cachedArchive && typeof cachedArchive === 'object') {
+    archiveDays.value = cachedArchive.days || {}
+    archiveRecords.value = cachedArchive.records || []
+    if (cachedArchive.users) archiveUsers.value = cachedArchive.users
+  }
+})
 const loadNotify = async () => {
   try {
     const r = await settingsApi.getNotify()
@@ -397,12 +409,13 @@ const logout = () => { localStorage.removeItem('token'); localStorage.removeItem
 
 let removeCallback: (() => void) | null = null
 onMounted(() => {
+  startConnectivityCheck()
   loadOrders(); loadNotify(); loadArchive()
   removeCallback = onMessage((data) => {
     if (['order_created', 'item_zone_changed', 'order_status_changed', 'order_cancelled', 'order_deleted'].includes(data.type)) loadOrders()
   })
 })
-onUnmounted(() => { if (removeCallback) removeCallback() })
+onUnmounted(() => { stopConnectivityCheck(); if (removeCallback) removeCallback() })
 </script>
 
 <style scoped>

@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { markNasOffline } from '../composables/useConnectivity'
 
 // Android APK 内由原生层注入；浏览器继续走同源 /api 代理
 const nativeBase = (window as any).__APP_API_BASE__ as string | undefined
@@ -66,6 +67,8 @@ api.interceptors.response.use(
   error => {
     const cfg = error.config
     const method = String(cfg?.method || '').toLowerCase()
+    // 网络错误（无响应）：立即标记为 NAS 不可达，让界面切到缓存模式
+    if (!error.response) markNasOffline()
     // 网络错误（无响应）且是 GET：返回本地缓存，允许离线浏览
     if (!error.response && method === 'get') {
       const cached = readCache(cfg)

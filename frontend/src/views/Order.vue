@@ -7,12 +7,12 @@
         <el-popover placement="bottom-end" :width="200" trigger="click" popper-class="glass-popper">
           <template #reference>
             <button class="top-capsule glass glass-lip">
-              <span class="online-dot" :class="{ on: wsConnected }" />
-              <span>{{ wsConnected ? `在线 ${onlineUsers.length} 人` : '未连接' }}</span>
+              <span class="online-dot" :class="{ on: nasReachable }" />
+              <span>{{ nasReachable ? `在线 ${onlineUsers.length} 人` : '未连接' }}</span>
             </button>
           </template>
           <div class="online-list">
-            <div v-if="!wsConnected" class="empty">当前离线，正在显示缓存数据</div>
+            <div v-if="!nasReachable" class="empty">当前离线，正在显示缓存数据</div>
             <div v-for="m in onlineMembers" :key="m.id" class="online-member">
               <span class="online-dot on" /><span>{{ m.name }}</span>
             </div>
@@ -192,11 +192,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { menuApi, orderApi, usersApi, offlineSnapshot, offlineSave } from '../api'
 import { useWebSocket, showNotification, onlineUsers, wsConnected } from '../composables/useWebSocket'
+import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 import DateTimeSheet from '../components/DateTimeSheet.vue'
@@ -286,6 +287,8 @@ const hydrateAllFromCache = () => {
   hydrateFromCache('/api/users/simple', members)
 }
 const handleOffline = () => hydrateAllFromCache()
+// NAS 不可达（不论是否飞行模式）时立刻回填缓存
+watch(nasReachable, (ok) => { if (!ok) hydrateAllFromCache() })
 
 const loadMenus = async () => {
   hydrateFromCache('/api/menus/', menus)
@@ -296,7 +299,7 @@ const loadMenus = async () => {
     // 切餐段后旧分类可能不存在，重置为「全部」，避免胶囊在失效项与首项之间来回抽动
     const cats = ['全部', ...Array.from(new Set((list || []).map((m: any) => m.category).filter(Boolean)))]
     if (!cats.includes(selectedCategory.value)) selectedCategory.value = '全部'
-  } catch { /* 断网时保留缓存数据，不弹错 */ }
+  } catch { markNasOffline(); /* 断网时保留缓存数据，不弹错 */ }
 }
 const loadMine = async () => {
   hydrateFromCache('/api/orders/mine', myOrders)
@@ -304,7 +307,7 @@ const loadMine = async () => {
     const list = await orderApi.listMine()
     myOrders.value = list
     offlineSave('/api/orders/mine', list)
-  } catch { /* 断网时保留缓存数据 */ }
+  } catch { markNasOffline(); /* 断网时保留缓存数据 */ }
 }
 const loadToClaim = async () => {
   hydrateFromCache('/api/orders/to-claim', toClaimOrders)
@@ -312,7 +315,7 @@ const loadToClaim = async () => {
     const list = await orderApi.listToClaim()
     toClaimOrders.value = list
     offlineSave('/api/orders/to-claim', list)
-  } catch { /* 断网时保留缓存数据 */ }
+  } catch { markNasOffline(); /* 断网时保留缓存数据 */ }
 }
 const mealDefaults: Record<string, string> = { '早餐': '07:00', '午餐': '13:00', '晚餐': '18:00', '夜宵': '00:00' }
 const setTime = (t: string) => { selectedMealTime.value = t }
@@ -400,13 +403,15 @@ let refreshTimer: ReturnType<typeof setInterval> | null = null
 onMounted(async () => {
   hydrateAllFromCache()
   window.addEventListener('offline', handleOffline)
+  startConnectivityCheck()
   loadMenus(); loadMine(); loadToClaim()
   try {
     const list = await usersApi.listSimple()
     members.value = list
     offlineSave('/api/users/simple', list)
-  } catch { /* 忽略，保留缓存 */ }
+  } catch { markNasOffline(); /* 忽略，保留缓存 */ }
   removeCallback = onMessage((data) => {
+    if (!nasReachable.value) return
     if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'order_deleted' || data.type === 'item_rated') {
       loadMine(); loadToClaim()
       if (data.type === 'order_created') {
@@ -425,12 +430,13 @@ onMounted(async () => {
     }
   })
   refreshTimer = setInterval(() => {
-    // 断网时不再发无效请求，避免覆盖已显示的缓存数据
-    if (navigator.onLine === false) return
+    // 以能否连到 NAS 为准，不可达时不再发请求覆盖缓存数据
+    if (!nasReachable.value) return
     loadMine(); loadToClaim()
   }, 30000)
 })
 onUnmounted(() => {
+  stopConnectivityCheck()
   window.removeEventListener('offline', handleOffline)
   if (removeCallback) removeCallback()
   if (refreshTimer) clearInterval(refreshTimer)
