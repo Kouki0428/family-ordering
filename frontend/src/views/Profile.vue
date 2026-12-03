@@ -12,26 +12,26 @@
         />
       </div>
 
-      <!-- 账户信息 -->
-      <div v-if="activeTab === 'account'" class="panel glass glass-lip">
+      <!-- 账户信息（常驻顶部） -->
+      <div class="panel glass glass-lip">
         <h2 class="panel-title">账户信息</h2>
         <div class="profile-card">
           <div class="avatar">{{ (user.username || '?').slice(0, 1).toUpperCase() }}</div>
           <div class="profile-info">
             <strong>{{ user.username }}</strong>
-            <span class="chip" :class="isAdmin ? 'warm' : ''">{{ isAdmin ? '管理员' : '家庭成员' }}</span>
+            <span class="chip role-chip" :class="isAdmin ? 'warm' : ''">{{ isAdmin ? '管理员' : '家庭成员' }}</span>
           </div>
           <div class="profile-actions">
-            <el-button v-if="isNativeApp" size="small" @click="openNativeSettings">服务器设置</el-button>
-            <el-button size="small" @click="openUsername">改用户名</el-button>
-            <el-button size="small" @click="openPassword">改密码</el-button>
-            <el-button type="danger" text size="small" @click="logout">退出登录</el-button>
+            <el-button v-if="isNativeApp" class="profile-btn" size="small" @click="openNativeSettings">服务器设置</el-button>
+            <el-button class="profile-btn" size="small" @click="openUsername">改用户名</el-button>
+            <el-button class="profile-btn" size="small" @click="openPassword">改密码</el-button>
+            <el-button class="profile-btn" type="danger" text size="small" @click="logout">退出登录</el-button>
           </div>
         </div>
       </div>
 
       <!-- 历史报餐 -->
-      <div v-else-if="activeTab === 'history'" class="panel glass glass-lip">
+      <div v-if="activeTab === 'history'" class="panel glass glass-lip">
         <div class="panel-head">
           <h2 class="panel-title">历史报餐 <span class="hint">{{ orders.length }} 单</span></h2>
           <LiquidCapsule
@@ -98,7 +98,7 @@
           <!-- GitHub 风格格子图 -->
           <div class="heatmap-wrap">
             <div class="heatmap-months">
-              <span v-for="(label, i) in monthLabels" :key="i" :style="{ gridColumn: `${i + 1} / span ${monthSpans[i] || 1}` }">{{ label }}</span>
+              <span v-for="tick in monthTicks" :key="tick.label" :style="{ '--col': tick.col - 1 } as any">{{ tick.label }}</span>
             </div>
             <div class="heatmap-body">
               <div class="heatmap-weekdays"><span>一</span><span>三</span><span>五</span></div>
@@ -218,12 +218,11 @@ const isAdmin = computed(() => !!user.value.is_admin)
 const orders = ref<any[]>([])
 
 const tabOptions = [
-  { value: 'account', label: '账户信息' },
   { value: 'history', label: '历史报餐' },
   { value: 'archive', label: '订单历史' },
   { value: 'notify', label: '通知' },
 ]
-const activeTab = ref((route.query.tab as string) || 'account')
+const activeTab = ref((route.query.tab as string) || 'history')
 
 const activeFilter = ref('全部')
 const usernameDialog = ref(false)
@@ -270,8 +269,17 @@ const heatmapCells = computed(() => {
   }
   return cells
 })
-const monthLabels = computed(() => ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'])
-const monthSpans = computed(() => Array(12).fill(4.4))  // 约 52 周 / 12 月
+// 月份标签按格子实际周列定位（每 7 天一列）
+const monthTicks = computed(() => {
+  const year = archiveYear.value
+  const ticks: { label: string; col: number }[] = []
+  for (let m = 1; m <= 12; m++) {
+    const first = new Date(year, m - 1, 1)
+    const idx = heatmapCells.value.findIndex(c => c.date === `${year}-${String(m).padStart(2,'0')}-01`)
+    if (idx >= 0) ticks.push({ label: `${m}月`, col: Math.floor(idx / 7) + 1 })
+  }
+  return ticks
+})
 
 const loadArchive = async () => {
   try {
@@ -390,6 +398,8 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .profile-info { display: flex; flex-direction: column; gap: 5px; flex: 1; }
 .profile-info strong { font-size: var(--text-body-lg); }
 .profile-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.profile-btn { min-width: 88px; }
+.role-chip { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .password-form { display: flex; flex-direction: column; gap: 12px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); flex-wrap: wrap; margin-bottom: var(--spacing-16); }
 .panel-head .panel-title { margin-bottom: 0; }
@@ -418,12 +428,13 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .archive-filters { display: flex; flex-wrap: wrap; gap: var(--spacing-16); margin-top: var(--spacing-16); }
 .filter-row { display: flex; align-items: center; gap: var(--spacing-8); }
 .filter-row label { font-size: var(--text-label); color: var(--ink-soft); }
-.heatmap-wrap { margin-top: var(--spacing-24); overflow-x: auto; }
-.heatmap-months { display: grid; grid-template-columns: repeat(12, 1fr); font-size: 11px; color: var(--ink-faint); margin-bottom: 6px; padding-left: 24px; }
-.heatmap-body { display: flex; gap: 6px; }
-.heatmap-weekdays { display: flex; flex-direction: column; justify-content: space-between; width: 18px; font-size: 10px; color: var(--ink-faint); padding: 2px 0; }
-.heatmap-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 11px); gap: 3px; }
-.heatmap-cell { width: 11px; height: 11px; border-radius: 2px; background: rgba(37,65,74,0.08); position: relative; cursor: pointer; }
+.heatmap-wrap { --cell: 11px; --gap: 3px; --step: calc(var(--cell) + var(--gap)); margin-top: var(--spacing-24); overflow-x: auto; max-width: 100%; padding-bottom: 6px; }
+.heatmap-months { position: relative; height: 16px; font-size: 10px; color: var(--ink-faint); margin-left: 20px; margin-bottom: 4px; }
+.heatmap-months span { position: absolute; left: calc(var(--col) * var(--step)); white-space: nowrap; }
+.heatmap-body { display: flex; gap: 4px; }
+.heatmap-weekdays { display: flex; flex-direction: column; justify-content: space-between; width: 16px; height: calc(7 * var(--cell) + 6 * var(--gap)); font-size: 9px; color: var(--ink-faint); }
+.heatmap-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, var(--cell)); grid-auto-columns: var(--cell); gap: var(--gap); }
+.heatmap-cell { width: var(--cell); height: var(--cell); border-radius: 2px; background: rgba(37,65,74,0.08); position: relative; cursor: pointer; }
 .heatmap-cell.level-0 { background: rgba(37,65,74,0.07); }
 .heatmap-cell.level-1 { background: rgba(92,140,134,0.35); }
 .heatmap-cell.level-2 { background: rgba(92,140,134,0.55); }
@@ -436,4 +447,9 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .archive-record { display: flex; align-items: center; gap: var(--spacing-8); flex-wrap: wrap; padding: 10px var(--spacing-12); border-radius: var(--r-sm); background: var(--color-glass-mist); font-size: var(--text-body); }
 .archive-record strong { font-weight: var(--font-weight-medium); }
 .archive-record .order-id { margin-left: auto; font-size: var(--text-label); color: var(--ink-faint); }
+@media (max-width: 720px) {
+  .heatmap-wrap { --cell: 8px; --gap: 2px; }
+  .archive-filters { gap: 10px; }
+  .filter-row label { display: none; }
+}
 </style>

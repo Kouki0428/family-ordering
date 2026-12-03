@@ -3,10 +3,7 @@
     <div class="glass-shell">
       <!-- 顶部胶囊栏：左=通知设置，右=在线状态 -->
       <div class="top-capsules">
-        <button class="top-capsule glass glass-lip" @click="router.push({ path: '/profile', query: { tab: 'notify' } })">
-          <span class="cap-emoji">🔔</span>
-          <span>通知设置</span>
-        </button>
+        <NotificationBell inline />
         <el-popover placement="bottom-end" :width="200" trigger="click">
           <template #reference>
             <button class="top-capsule glass glass-lip">
@@ -206,6 +203,7 @@ import MenuEditDialog from '../components/MenuEditDialog.vue'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 import DateTimeSheet from '../components/DateTimeSheet.vue'
 import GlassConfirm from '../components/GlassConfirm.vue'
+import NotificationBell from '../components/NotificationBell.vue'
 import { resolveAssetUrl } from '../utils/url'
 
 const router = useRouter()

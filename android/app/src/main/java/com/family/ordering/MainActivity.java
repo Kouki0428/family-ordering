@@ -97,23 +97,30 @@ public final class MainActivity extends AppCompatActivity {
 
     private void openBatterySettings() {
         // 先尝试系统「忽略电池优化」请求页；部分机型会拦截该 intent，
-        // 兜底跳转到本应用详情页，让用户手动关掉电池优化。
+        // 用 resolveActivity 校验后再跳，兜底跳本应用详情页。
         boolean opened = false;
-        try {
-            Intent request = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-            request.setData(Uri.parse("package:" + getPackageName()));
-            startActivity(request);
-            opened = true;
-        } catch (Exception ignored) {
+        Intent request = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+        request.setData(Uri.parse("package:" + getPackageName()));
+        if (request.resolveActivity(getPackageManager()) != null) {
+            try {
+                startActivity(request);
+                opened = true;
+            } catch (Exception ignored) {
+            }
         }
         if (!opened) {
             try {
                 Intent detail = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
                 detail.setData(Uri.parse("package:" + getPackageName()));
-                startActivity(detail);
-            } catch (Exception e) {
-                Toast.makeText(this, "请在系统设置中找到「点餐」并关闭电池优化", Toast.LENGTH_LONG).show();
+                if (detail.resolveActivity(getPackageManager()) != null) {
+                    startActivity(detail);
+                    opened = true;
+                }
+            } catch (Exception ignored) {
             }
+        }
+        if (!opened) {
+            Toast.makeText(this, "请在系统设置中找到「点餐」并关闭电池优化", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -121,11 +128,16 @@ public final class MainActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
         android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
         if (pm == null || pm.isIgnoringBatteryOptimizations(getPackageName())) return;
+        // 「以后再说」后不再重复弹（除非用户重新开启优化又关闭）
+        if (getSharedPreferences("family_ordering_config", MODE_PRIVATE)
+                .getBoolean("battery_hint_dismissed", false)) return;
         new AlertDialog.Builder(this)
                 .setTitle("让消息后台可达")
                 .setMessage("为了保证锁屏后也能秒级收到报餐和评价，请允许本应用忽略电池优化。")
                 .setPositiveButton("去设置", (d, w) -> openBatterySettings())
-                .setNegativeButton("以后再说", null)
+                .setNegativeButton("以后再说", (d, w) ->
+                        getSharedPreferences("family_ordering_config", MODE_PRIVATE)
+                                .edit().putBoolean("battery_hint_dismissed", true).apply())
                 .show();
     }
 

@@ -1,10 +1,11 @@
 <template>
-  <div class="nb-root" v-if="showDock && unreadCount">
+  <div :class="inline ? 'nb-root nb-inline' : 'nb-root'" v-if="inline ? showDock : showDock && !isOrderPage && unreadCount">
     <button class="nb-bell" type="button" :aria-label="`通知，${unreadCount} 条未读`" @click="open = !open">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
         <path d="M13.7 21a2 2 0 0 1-3.4 0"/>
       </svg>
+      <span v-if="inline" class="nb-label">未读消息</span>
       <span v-if="unreadCount" class="nb-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
     </button>
 
@@ -38,14 +39,22 @@ import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useNotifications } from '../composables/useNotifications'
 
+const props = withDefaults(defineProps<{ inline?: boolean }>(), { inline: false })
 const route = useRoute()
 const showDock = computed(() => route.path !== '/login')
+const isOrderPage = computed(() => route.path === '/order')
 const { items, unreadCount, clearUnread, removeUnread, formatTs } = useNotifications()
 const open = ref(false)
 </script>
 
 <style scoped>
 .nb-root { position: fixed; top: calc(8px + var(--safe-top)); left: 12px; z-index: 2500; }
+/* 嵌入模式：作为报餐页顶部胶囊，不固定定位 */
+.nb-inline { position: relative; top: auto; left: auto; z-index: auto; }
+.nb-inline .nb-bell { width: auto; height: 36px; border-radius: var(--radius-buttons-and-navigation); padding: 0 14px; gap: 7px; border: 1px solid var(--glass-hi); background: var(--color-glass-mist); box-shadow: none; font-size: var(--text-label); color: var(--ink); }
+.nb-inline .nb-badge { top: -6px; right: -6px; }
+.nb-inline .nb-panel { top: 44px; left: 0; }
+.nb-label { white-space: nowrap; }
 .nb-bell {
   position: relative; width: 42px; height: 42px;
   display: inline-flex; align-items: center; justify-content: center;
