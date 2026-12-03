@@ -51,7 +51,7 @@ const open = ref(false)
 .nb-root { position: fixed; top: calc(8px + var(--safe-top)); left: 12px; z-index: 2500; }
 /* 嵌入模式：作为报餐页顶部胶囊，不固定定位 */
 .nb-inline { position: relative; top: auto; left: auto; z-index: auto; }
-.nb-inline .nb-bell { width: auto; height: 36px; border-radius: var(--radius-buttons-and-navigation); padding: 0 14px; gap: 7px; border: 1px solid var(--glass-hi); background: var(--color-glass-mist); box-shadow: none; font-size: var(--text-label); color: var(--ink); }
+.nb-inline .nb-bell { box-sizing: border-box; width: auto; height: 36px; border-radius: var(--radius-buttons-and-navigation); padding: 0 14px; gap: 7px; border: 1px solid var(--glass-hi); background: var(--color-glass-mist); box-shadow: none; font-size: var(--text-label); color: var(--ink); }
 .nb-inline .nb-badge { top: -6px; right: -6px; }
 .nb-inline .nb-panel { top: 44px; left: 0; }
 .nb-label { white-space: nowrap; }

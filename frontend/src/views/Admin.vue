@@ -141,6 +141,7 @@
     </div>
 
     <MenuEditDialog v-model="menuDialogVisible" :edit-menu="editingMenu" @saved="loadMenus" />
+    <GlassConfirm ref="confirmRef" />
   </div>
 </template>
 
@@ -152,9 +153,11 @@ import { menuApi, orderApi, authApi, usersApi, settingsApi, offlineSnapshot, off
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
+import GlassConfirm from '../components/GlassConfirm.vue'
 
 const router = useRouter()
 const { onMessage } = useWebSocket()
+const confirmRef = ref<InstanceType<typeof GlassConfirm> | null>(null)
 const activeTab = ref('menus')
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const menus = ref<any[]>([])
@@ -248,7 +251,13 @@ const openMenuDialog = (menu?: any) => {
   menuDialogVisible.value = true
 }
 const deleteMenu = async (id: number) => {
-  await ElMessageBox.confirm('确定删除？', '提示', { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' })
+  const ok = await confirmRef.value?.open({
+    title: '删除菜品',
+    message: '确定删除这道菜？删除后无法恢复。',
+    confirmText: '确定删除',
+    cancelText: '取消',
+  })
+  if (!ok) return
   try { await menuApi.delete(id); ElMessage.success('已删除'); loadMenus() } catch (e: any) { reportError(e, '删除失败') }
 }
 const updateOrderStatus = async (id: number, status: string) => {

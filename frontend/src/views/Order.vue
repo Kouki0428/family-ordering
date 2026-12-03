@@ -545,7 +545,7 @@ onUnmounted(() => {
 .claim-card p { margin: 6px 0 var(--spacing-12); font-size: var(--text-label); color: var(--ink-soft); }
 /* 顶部胶囊栏 */
 .top-capsules { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin-bottom: var(--spacing-16); }
-.top-capsule { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: var(--radius-buttons-and-navigation); border: 1px solid var(--glass-hi); background: var(--color-glass-mist); color: var(--ink); font-size: var(--text-label); cursor: pointer; transition: transform .15s; }
+.top-capsule { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: var(--radius-buttons-and-navigation); border: 1px solid var(--glass-hi); background: var(--color-glass-mist); color: var(--ink); font-size: var(--text-label); cursor: pointer; transition: transform .15s; }
 .top-capsule:active { transform: scale(.97); }
 .cap-emoji { font-size: 14px; }
 .online-dot { width: 8px; height: 8px; border-radius: 50%; background: #B7C0BE; display: inline-block; }

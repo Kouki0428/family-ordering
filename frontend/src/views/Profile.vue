@@ -12,7 +12,7 @@
           </div>
           <div class="profile-actions">
             <el-button v-if="isNativeApp" class="profile-btn" size="small" @click="openNativeSettings">服务器设置</el-button>
-            <el-button class="profile-btn" size="small" @click="openAccount">修改消息</el-button>
+            <el-button class="profile-btn" size="small" @click="openAccount">修改信息</el-button>
             <el-button class="profile-btn" type="danger" text size="small" @click="logout">退出登录</el-button>
           </div>
         </div>
@@ -177,7 +177,7 @@
       </div>
     </div>
 
-    <el-dialog v-model="accountDialog" title="修改消息" width="min(400px, 92vw)" align-center>
+    <el-dialog v-model="accountDialog" title="修改信息" width="min(400px, 92vw)" align-center>
       <div class="account-form">
         <div class="account-field">
           <label>用户名</label>
