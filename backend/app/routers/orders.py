@@ -351,22 +351,23 @@ async def create_order(
     db.refresh(db_order)
 
     await broadcast_order_created(db_order, db)
-    # 被指定为用餐人的成员（排除下单人本人），单独发「给你点了菜」
+    # 被指定为用餐人的成员（排除下单人本人），单独发「有人给你点餐」
     eater_ids = sorted({i["assignee_id"] for i in items_data
                         if i.get("assignee_id") is not None and i["assignee_id"] != current_user.id})
+    # 新报餐：排除下单人自己 + 已单独收到「有人给你点餐」的用餐人，避免重复
     notify_mail(
         f"新报餐 · #{db_order.id}",
         f"{current_user.username} 提交了新的报餐",
         _order_summary(db_order) + (f"\n备注：{db_order.note}" if db_order.note else ""),
         event_type="order_created",
-        exclude_user_ids=eater_ids,
+        exclude_user_ids=eater_ids + [current_user.id],
     )
     if eater_ids:
         notify_mail(
-            f"给你点了菜 · #{db_order.id}",
+            f"有人给你点餐 · #{db_order.id}",
             f"{current_user.username} 给你点了菜",
             _order_summary(db_order),
-            event_type="order_created",
+            event_type="assigned_to_you",
             only_user_ids=eater_ids,
         )
     return _serialize_order(db_order, current_user.username)

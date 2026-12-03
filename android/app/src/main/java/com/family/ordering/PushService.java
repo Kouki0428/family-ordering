@@ -155,20 +155,19 @@ public final class PushService extends Service {
             // 事件名统一到四个分类：order_created / order_done / item_rated / order_cancelled
             String eventType = "item_zone_changed".equals(type) || "order_status_changed".equals(type)
                     ? "order_done" : type;
-            // 「给谁吃」：当前用户是被指定的用餐人（且不是下单人）时单独提醒
+            // 「给谁吃」：下单人自己不推；用餐人单独推「有人给你点餐」；其他人推「新报餐」
             boolean forMe = false;
             int myId = AppConfig.getUserId(this);
             JSONObject orderObj = data.optJSONObject("order");
             if ("order_created".equals(type) && myId > 0 && orderObj != null) {
-                if (orderObj.optInt("user_id", -1) != myId) {
-                    JSONArray assignees = data.optJSONArray("assignees");
-                    if (assignees != null) {
-                        for (int i = 0; i < assignees.length(); i++) {
-                            if (assignees.optJSONObject(i) != null
-                                    && assignees.optJSONObject(i).optInt("id") == myId) {
-                                forMe = true;
-                                break;
-                            }
+                if (orderObj.optInt("user_id", -1) == myId) return;  // 自己下的单不推给自己
+                JSONArray assignees = data.optJSONArray("assignees");
+                if (assignees != null) {
+                    for (int i = 0; i < assignees.length(); i++) {
+                        if (assignees.optJSONObject(i) != null
+                                && assignees.optJSONObject(i).optInt("id") == myId) {
+                            forMe = true;
+                            break;
                         }
                     }
                 }
@@ -177,9 +176,10 @@ public final class PushService extends Service {
                 case "order_created": {
                     JSONObject order = data.optJSONObject("order");
                     if (forMe) {
-                        title = "给你点了菜";
+                        title = "有人给你点餐";
                         body = orderObj.optString("username", "家人") + " 点了你爱吃的，订单 #"
                                 + (order == null ? "?" : order.optInt("id"));
+                        eventType = "assigned_to_you";
                     } else {
                         title = "新报餐";
                         body = "订单 #" + (order == null ? "?" : order.optInt("id")) + " 已提交";

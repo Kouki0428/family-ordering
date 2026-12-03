@@ -168,6 +168,7 @@ const filterOptions = filters.map(f => ({ value: f, label: f }))
 
 const notifyTypeOptions = [
   { value: 'order_created', label: '新报餐' },
+  { value: 'assigned_to_you', label: '有人给你点餐' },
   { value: 'order_done', label: '菜品已齐' },
   { value: 'item_rated', label: '菜品评价' },
   { value: 'order_cancelled', label: '订单取消' },

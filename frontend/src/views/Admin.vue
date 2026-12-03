@@ -265,7 +265,11 @@ onMounted(() => {
   removeCallback = onMessage((data) => {
     if (data.type === 'order_created' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'order_deleted') {
       loadOrders()
-      if (data.type === 'order_created') showNotification('新订单', `订单 #${data.data?.order?.id} 已提交`, 'warning', 'order_created')
+      if (data.type === 'order_created' && data.data?.order?.user_id !== user.value.id) {
+        const forMe = (data.data?.assignees || []).some((a: any) => a.id === user.value.id)
+        if (forMe) showNotification('有人给你点餐', `${data.data?.order?.username || '家人'} 点了你爱吃的，订单 #${data.data?.order?.id}`, 'warning', 'assigned_to_you')
+        else showNotification('新订单', `订单 #${data.data?.order?.id} 已提交`, 'warning', 'order_created')
+      }
       else if (data.type === 'order_status_changed') showNotification('菜品已齐', `订单 #${data.data?.order?.id} 状态已更新为 ${data.data?.order?.status}`, 'success', 'order_done')
     }
   })

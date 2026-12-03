@@ -135,7 +135,11 @@ onMounted(() => {
   removeCallback = onMessage((data) => {
     if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'order_deleted' || data.type === 'item_rated') {
       loadOrders()
-      if (data.type === 'order_created') showNotification('新报餐', `订单 #${data.data?.order?.id} 已提交`, 'warning', 'order_created')
+      if (data.type === 'order_created' && data.data?.order?.user_id !== user.value.id) {
+        const forMe = (data.data?.assignees || []).some((a: any) => a.id === user.value.id)
+        if (forMe) showNotification('有人给你点餐', `${data.data?.order?.username || '家人'} 点了你爱吃的，订单 #${data.data?.order?.id}`, 'warning', 'assigned_to_you')
+        else showNotification('新报餐', `订单 #${data.data?.order?.id} 已提交`, 'warning', 'order_created')
+      }
       // 只给真正掌勺的人弹评价通知；其他人看板上的星级照常刷新
       if (data.type === 'item_rated' && data.data?.cook_id === user.value.id) {
         const r = data.data.rating || {}
