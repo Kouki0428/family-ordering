@@ -12,7 +12,7 @@
             <span class="zone-count">{{ zone.items.length }}</span>
           </div>
           <div class="zone-body">
-            <div v-for="entry in zone.items" :key="`${entry.order.id}-${entry.index}`" class="dish-card glass glass-lip">
+            <div v-for="entry in zone.items" :key="`${entry.order.id}-${entry.index}`" class="dish-card liquid-glass glass-lip">
               <div class="dish-top">
                 <strong>{{ entry.item.name }}</strong>
                 <span class="qty">× {{ entry.item.quantity }}</span>
@@ -24,6 +24,11 @@
               </div>
               <div class="dish-from">{{ entry.order.username || '家人' }} 点的 · #{{ entry.order.id }}</div>
               <div v-if="entry.order.note" class="dish-note">备注：{{ entry.order.note }}</div>
+              <div v-if="entry.item.rating" class="dish-rating">
+                <el-rate :model-value="entry.item.rating.stars" disabled size="small" />
+                <span class="rating-text">{{ entry.item.rating.comment || '暂无评语' }}</span>
+                <span class="rating-from">· {{ entry.item.rating.by_name || '家人' }}</span>
+              </div>
               <div class="dish-action">
                 <el-button v-if="zone.key === '待认领'" type="success" size="small" :disabled="entry.item.assignee_id !== user.id" @click="act(entry, '待掌勺')">
                   {{ entry.item.assignee_id === user.id ? '认领' : `等 ${entry.item.assignee_name} 认领` }}
@@ -82,9 +87,14 @@ let refreshTimer: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
   loadOrders()
   removeCallback = onMessage((data) => {
-    if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled') {
+    if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'item_rated') {
       loadOrders()
       if (data.type === 'order_created') showNotification('新报餐', `订单 #${data.data?.order?.id} 已提交`, 'warning')
+      // 只给真正掌勺的人弹评价通知；其他人看板上的星级照常刷新
+      if (data.type === 'item_rated' && data.data?.cook_id === user.value.id) {
+        const r = data.data.rating || {}
+        showNotification('收到菜品评价', `${data.data.item_name || '菜品'} ${r.stars || 0} 星：${r.comment || '暂无评语'}`, 'success')
+      }
     }
   })
   refreshTimer = setInterval(loadOrders, 30000)
@@ -96,7 +106,10 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.dish-card { padding: var(--spacing-12) var(--spacing-16); border-radius: var(--r-md); }
+.dish-card { padding: var(--spacing-12) var(--spacing-16); border-radius: var(--r-md); background: rgba(252,252,250,0.56); backdrop-filter: blur(6px) saturate(155%); -webkit-backdrop-filter: blur(10px) saturate(150%); box-shadow: var(--glass-shadow); }
+.dish-rating { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(37,65,74,0.1); font-size: var(--text-label); color: var(--ink-soft); }
+.rating-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rating-from { margin-left: auto; color: var(--ink-faint); white-space: nowrap; }
 .dish-top { display: flex; justify-content: space-between; align-items: center; font-size: var(--text-body); }
 .qty { color: var(--color-focus); }
 .dish-meta-line { display: flex; gap: var(--spacing-8); margin-top: var(--spacing-8); flex-wrap: wrap; }

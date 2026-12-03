@@ -82,6 +82,8 @@ export const orderApi = {
   create: (data: any) => api.post('/api/orders/', data).then(r => r.data),
   updateItemZone: (orderId: number, itemIndex: number, zone: string) =>
     api.put(`/api/orders/${orderId}/items/${itemIndex}`, { zone }).then(r => r.data),
+  rateItem: (orderId: number, itemIndex: number, rating: { stars: number; comment: string }) =>
+    api.post(`/api/orders/${orderId}/items/${itemIndex}/rate`, rating).then(r => r.data),
   updateStatus: (id: number, status: string) =>
     api.put(`/api/orders/${id}/status`, { status }).then(r => r.data),
   cancel: (id: number) => api.post(`/api/orders/${id}/cancel`).then(r => r.data),

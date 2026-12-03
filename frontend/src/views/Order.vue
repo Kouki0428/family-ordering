@@ -63,10 +63,18 @@
               <span class="chip" :class="statusClass(order.status)">{{ order.status }}</span>
               <el-button v-if="order.status !== '已取消' && order.status !== '已完成'" text type="danger" size="small" class="cancel-btn" @click="cancelOrder(order)">取消</el-button>
             </div>
-            <div v-for="(item, i) in order.items" :key="i" class="my-order-item">
-              <span>{{ item.name }} × {{ item.quantity }}</span>
-              <span class="zone-tag" :class="zoneClass(item.zone)">{{ item.zone }}</span>
-              <span class="assignee">{{ item.assignee_name || '全体' }}</span>
+            <div v-for="(item, i) in order.items" :key="i" class="my-order-line">
+              <div class="my-order-item">
+                <span>{{ item.name }} × {{ item.quantity }}</span>
+                <span class="zone-tag" :class="zoneClass(item.zone)">{{ item.zone }}</span>
+                <span v-if="item.zone === '已完成'" class="rate-link" @click="openRate(order, i)">{{ item.rating ? '修改评价' : '评价' }}</span>
+                <span class="assignee">{{ item.assignee_name || '全体' }}</span>
+              </div>
+              <div v-if="item.rating" class="my-order-rating">
+                <el-rate :model-value="item.rating.stars" disabled size="small" />
+                <span>{{ item.rating.comment || '暂无评语' }}</span>
+                <span class="rating-by">· {{ item.rating.by_name || '家人' }}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -143,6 +151,18 @@
       </div>
     </el-drawer>
 
+    <el-dialog v-model="rateDialog" title="评价菜品" width="min(380px, 92vw)" align-center>
+      <div v-if="rateTarget" class="rate-body">
+        <p class="rate-dish">{{ rateTarget.item.name }} × {{ rateTarget.item.quantity }}</p>
+        <el-rate v-model="rateStars" :colors="['#d8dcd9', '#a9c4bf', '#557B79']" size="large" />
+        <el-input v-model="rateComment" type="textarea" :rows="3" maxlength="100" show-word-limit placeholder="味道怎么样？说一下吧" />
+      </div>
+      <template #footer>
+        <el-button @click="rateDialog = false">取消</el-button>
+        <el-button type="primary" :disabled="!rateStars" @click="submitRate">提交评价</el-button>
+      </template>
+    </el-dialog>
+
     <MenuEditDialog v-model="menuDialog" :initial-meal="selectedMealType" :edit-menu="editingMenu" @saved="loadMenus" />
   </div>
 </template>
@@ -174,6 +194,10 @@ const timePicker = ref('07:00')
 const quickTimes = ['07:00', '13:00', '18:00', '00:00']
 const menuDialog = ref(false)
 const editingMenu = ref<any>(null)
+const rateDialog = ref(false)
+const rateTarget = ref<{ order: any; index: number; item: any } | null>(null)
+const rateStars = ref(5)
+const rateComment = ref('')
 const meals = [
   { label: '早餐', value: '早餐', icon: '🌅' },
   { label: '午餐', value: '午餐', icon: '☀️' },
@@ -257,6 +281,26 @@ const claim = async (entry: any) => {
     if (!toClaimItems.value.length) showClaim.value = false
   } catch (e: any) { ElMessage.error(e.response?.data?.detail || '认领失败') }
 }
+const openRate = (order: any, index: number) => {
+  rateTarget.value = { order, index, item: order.items[index] }
+  rateStars.value = 5
+  rateComment.value = ''
+  rateDialog.value = true
+}
+const submitRate = async () => {
+  if (!rateTarget.value || !rateStars.value) return
+  try {
+    const updated = await orderApi.rateItem(rateTarget.value.order.id, rateTarget.value.index, {
+      stars: rateStars.value,
+      comment: rateComment.value,
+    })
+    const fresh = updated?.items?.[rateTarget.value.index]
+    if (fresh) rateTarget.value.item.rating = fresh.rating
+    rateDialog.value = false
+    ElMessage.success('评价已提交，已推送给制作人')
+    loadMine()
+  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '评价失败') }
+}
 const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : ''
 const statusClass = (s: string) => s === '已完成' ? 'teal' : s === '已取消' ? 'coral' : ''
 const cancelOrder = async (order: any) => {
@@ -281,7 +325,7 @@ onMounted(async () => {
   loadMenus(); loadMine(); loadToClaim()
   try { members.value = await usersApi.listSimple() } catch { /* 忽略 */ }
   removeCallback = onMessage((data) => {
-    if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled') {
+    if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'item_rated') {
       loadMine(); loadToClaim()
       if (data.type === 'order_created') showNotification('新报餐', `订单 #${data.data?.order?.id} 已提交`, 'warning')
       else if (data.type === 'order_cancelled') showNotification('订单取消', `订单 #${data.data?.order?.id} 已取消`, 'warning')
@@ -308,15 +352,21 @@ onUnmounted(() => {
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin-bottom: var(--spacing-16); }
 .panel-head .panel-title { margin-bottom: 0; }
 .dish { cursor: pointer; }
-.dish-add-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 188px; color: var(--ink-soft); font-size: var(--text-body); border: 1px dashed rgba(85,123,121,0.5); background: rgba(255,255,255,0.3); backdrop-filter: url(#lg-refract) blur(4px); -webkit-backdrop-filter: blur(8px); }
+.dish-add-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 188px; color: var(--ink-soft); font-size: var(--text-body); border: 1px dashed rgba(85,123,121,0.5); background: rgba(255,255,255,0.3); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(8px); }
 .dish-add-card .plus { font-size: 34px; color: var(--color-focus); line-height: 1; }
 .my-order-list { display: grid; gap: var(--spacing-12); }
-.my-order { padding: var(--spacing-12) var(--spacing-16); border-radius: var(--r-md); background: rgba(228,239,235,0.42); border: 1px solid rgba(255,255,255,0.7); backdrop-filter: url(#lg-refract-soft) blur(3px); -webkit-backdrop-filter: blur(8px); }
+.my-order { padding: var(--spacing-12) var(--spacing-16); border-radius: var(--r-md); background: rgba(228,239,235,0.42); border: 1px solid rgba(255,255,255,0.7); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(8px); }
 .my-order-head { display: flex; align-items: center; gap: var(--spacing-8); margin-bottom: var(--spacing-8); }
 .my-order-time { font-size: var(--text-label); color: var(--ink-faint); }
 .cancel-btn { margin-left: auto; padding: 3px 6px; }
 .my-order-item { display: flex; align-items: center; gap: var(--spacing-8); padding: 4px 0; font-size: var(--text-body); }
 .my-order-item .assignee { margin-left: auto; font-size: var(--text-label); color: var(--ink-faint); }
+.rate-link { font-size: var(--text-label); color: var(--color-focus); cursor: pointer; text-decoration: underline; white-space: nowrap; }
+.my-order-rating { display: flex; align-items: center; gap: 6px; padding: 2px 0 5px; font-size: var(--text-label); color: var(--ink-soft); }
+.my-order-rating > span:not(.rating-by) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rating-by { margin-left: auto; color: var(--ink-faint); white-space: nowrap; }
+.rate-body { display: flex; flex-direction: column; gap: 14px; }
+.rate-dish { margin: 0; font-weight: var(--font-weight-medium); }
 .zone-tag { padding: 3px 9px; border-radius: var(--radius-buttons-and-navigation); font-size: 11px; background: rgba(255,255,255,0.8); }
 .zone-tag.warm { color: #6B4A1B; background: rgba(244,236,219,0.94); }
 .zone-tag.teal { color: #1F5B56; background: rgba(222,239,235,0.94); }

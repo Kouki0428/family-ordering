@@ -5,7 +5,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.auth import get_current_user
 from app.database import get_db
@@ -47,6 +47,11 @@ class OrderStatusUpdate(BaseModel):
 
 class ItemZoneUpdate(BaseModel):
     zone: str
+
+
+class ItemRatingUpdate(BaseModel):
+    stars: int = Field(..., ge=1, le=5)
+    comment: str = Field("", max_length=200)
 
 
 class OrderOut(BaseModel):
@@ -350,8 +355,13 @@ async def update_item_zone(
     item["zone"] = update.zone
     if update.zone == ZONE_COOK and old_zone == ZONE_CLAIM:
         item["claimed_by"] = current_user.id
+    # 全体/点单人自己的菜会直接进「待掌勺」，没有认领动作；
+    # 因此开始制作和出餐时都记录操作人，评价才能准确推给掌勺的人。
+    if update.zone == ZONE_MAKING and old_zone == ZONE_COOK:
+        item["made_by"] = current_user.id
     if update.zone == ZONE_DONE:
         item["done_at"] = datetime.utcnow().isoformat()
+        item["done_by"] = current_user.id
     order.items = items
     order.status = _derive_status(items)
     flag_modified(order, "items")
@@ -359,6 +369,62 @@ async def update_item_zone(
     db.refresh(order)
 
     await _broadcast_order(order, db, "item_zone_changed")
+    return _serialize_order(order, _order_username(db, order))
+
+
+@router.post("/{order_id}/items/{item_index}/rate", response_model=OrderOut)
+async def rate_item(
+    order_id: int,
+    item_index: int,
+    update: ItemRatingUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """给已完成的菜品打星+评论；评价随订单 JSON 保存，并推送给制作人。"""
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    if order.cancelled:
+        raise HTTPException(status_code=400, detail="订单已取消，不能评价")
+    items = _normalize_items(order)
+    if item_index < 0 or item_index >= len(items):
+        raise HTTPException(status_code=404, detail="菜品不存在")
+    item = items[item_index]
+    if item.get("zone") != ZONE_DONE:
+        raise HTTPException(status_code=400, detail="菜品完成后才能评价")
+    # 点单人、被明确指定的用餐人、管理员可以评价；
+    # 「全体」菜品不让无关用户（尤其掌勺人自己）代替打分
+    if not (
+        order.user_id == current_user.id
+        or current_user.is_admin
+        or (item.get("assignee_id") is not None and item.get("assignee_id") == current_user.id)
+    ):
+        raise HTTPException(status_code=403, detail="只有点单人、用餐人或管理员可以评价")
+
+    item["rating"] = {
+        "stars": update.stars,
+        "comment": (update.comment or "").strip(),
+        "by": current_user.id,
+        "by_name": current_user.username,
+        "at": datetime.utcnow().isoformat(),
+    }
+    order.items = items
+    flag_modified(order, "items")
+    db.commit()
+    db.refresh(order)
+
+    cook_id = item.get("claimed_by") or item.get("made_by") or item.get("done_by")
+    await manager.broadcast({
+        "type": "item_rated",
+        "data": {
+            "order_id": order.id,
+            "item_index": item_index,
+            "item_name": item.get("name"),
+            "rating": item["rating"],
+            "cook_id": cook_id,
+            "cook_name": _username_of(db, cook_id),
+        },
+    })
     return _serialize_order(order, _order_username(db, order))
 
 
