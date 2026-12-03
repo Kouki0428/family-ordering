@@ -21,6 +21,19 @@ function copyTree(from, to) {
 }
 
 fs.mkdirSync(target, { recursive: true })
+
+// 带 hash 的 JS/CSS 每轮构建都会换名。必须先清空目标 assets 目录，
+// 否则历史版本会一直堆积进 APK（曾累积到 97 个文件、70+MB）。
+const targetAssets = path.join(target, 'assets')
+if (fs.existsSync(targetAssets)) {
+  for (const name of fs.readdirSync(targetAssets)) {
+    const entry = path.join(targetAssets, name)
+    const stat = fs.statSync(entry)
+    if (stat.isDirectory()) fs.rmSync(entry, { recursive: true, force: true })
+    else fs.unlinkSync(entry)
+  }
+}
+
 for (const name of fs.readdirSync(dist)) {
   if (name === 'app-update.zip') continue
   copyTree(path.join(dist, name), path.join(target, name))
