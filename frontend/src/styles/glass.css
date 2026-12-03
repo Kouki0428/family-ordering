@@ -112,6 +112,8 @@ body {
   line-height: var(--leading-body);
   background: var(--color-paper);
   background-attachment: fixed;
+  /* 中文按词组断行，避免「早餐菜/单」这类拆字（不支持 auto-phrase 时回退逐字断） */
+  word-break: auto-phrase;
 }
 
 /* 场景层：为玻璃提供可折射的明暗细节；同一份背景被玻璃折射层复制并对齐 */
@@ -320,8 +322,9 @@ body::before {
   line-height: var(--leading-subheading);
 }
 .panel-title .hint { font-size: var(--text-label); font-weight: var(--font-weight-regular); color: var(--ink-faint); }
-/* 中文断句：包裹不可拆的词组（如「早餐」「菜单」），换行只在词组之间发生 */
+/* 中文断句：词组整体不可拆，词组之间可换行且不产生间隙 */
 .nowrap { white-space: nowrap; }
+.phrase-group { white-space: normal; }
 
 /* ============================================================
    共用滑块胶囊（LiquidCapsule）
