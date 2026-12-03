@@ -202,7 +202,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { authApi, orderApi, settingsApi, offlineSnapshot, offlineSave, reportError } from '../api'
+import { authApi, orderApi, settingsApi, offlineSnapshot, offlineSave, offlineHistoryAll, clearOfflineCacheForUser, reportError } from '../api'
 import { useWebSocket } from '../composables/useWebSocket'
 import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 import { setSystemNotifyPref } from '../composables/useNotifications'
@@ -284,7 +284,36 @@ const monthTicks = computed(() => {
   return ticks
 })
 
+// 全量历史缓存按当前筛选条件在前端过滤，离线也能切年份/月份/日期/人员
+const filterFullHistory = (data: any) => {
+  const days: Record<string, number> = {}
+  for (const [d, n] of Object.entries(data?.days || {})) {
+    const day = String(d)
+    if (archiveYear.value && !day.startsWith(`${archiveYear.value}-`)) continue
+    if (archiveMonth.value && Number(day.slice(5, 7)) !== archiveMonth.value) continue
+    if (archiveDate.value && day !== archiveDate.value) continue
+    days[day] = Number(n) || 0
+  }
+  const records = (data?.records || []).filter((r: any) => {
+    const day = String(r.date || '')
+    if (archiveYear.value && !day.startsWith(`${archiveYear.value}-`)) return false
+    if (archiveMonth.value && Number(day.slice(5, 7)) !== archiveMonth.value) return false
+    if (archiveDate.value && day !== archiveDate.value) return false
+    if (archiveUser.value !== null && r.eater_id !== archiveUser.value) return false
+    return true
+  })
+  return { days, records, users: data?.users }
+}
+
 const loadArchive = async () => {
+  const full = offlineHistoryAll()
+  if (!nasReachable.value && full) {
+    const filtered = filterFullHistory(full)
+    archiveDays.value = filtered.days
+    archiveRecords.value = filtered.records
+    if (filtered.users) archiveUsers.value = filtered.users
+    return
+  }
   const cached = offlineSnapshot('/api/orders/history')
   if (cached && typeof cached === 'object') {
     archiveDays.value = cached.days || {}
@@ -301,7 +330,15 @@ const loadArchive = async () => {
     archiveRecords.value = r.records || []
     if (r.users) archiveUsers.value = r.users
     offlineSave('/api/orders/history', r)
-  } catch { markNasOffline(); /* 断网时保留缓存 */ }
+  } catch {
+    markNasOffline()
+    if (full) {
+      const filtered = filterFullHistory(full)
+      archiveDays.value = filtered.days
+      archiveRecords.value = filtered.records
+      if (filtered.users) archiveUsers.value = filtered.users
+    }
+  }
 }
 const pickDate = (d: string) => { archiveDate.value = archiveDate.value === d ? '' : d; loadArchive() }
 
@@ -422,7 +459,12 @@ const saveAccount = async () => {
     ElMessage.success(`${done.join('、')}已修改`)
   }
 }
-const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); router.replace('/login') }
+const logout = () => {
+  clearOfflineCacheForUser()
+  localStorage.removeItem('token')
+  localStorage.removeItem('user')
+  router.replace('/login')
+}
 
 let removeCallback: (() => void) | null = null
 onMounted(() => {

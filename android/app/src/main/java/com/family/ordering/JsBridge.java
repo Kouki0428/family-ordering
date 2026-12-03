@@ -40,12 +40,32 @@ public final class JsBridge {
             org.json.JSONArray items = new org.json.JSONArray(json);
             for (int i = 0; i < items.length(); i++) {
                 org.json.JSONObject item = items.getJSONObject(i);
-                editor.putString(item.getString("key"), item.getString("value"));
+                String key = item.getString("key");
+                if (item.optBoolean("remove", false)) editor.remove(key);
+                else editor.putString(key, item.getString("value"));
             }
         } catch (Exception ignored) {
         } finally {
             editor.apply();
         }
+    }
+
+    @JavascriptInterface
+    public void removeOffline(String key) {
+        activity.getSharedPreferences(OFFLINE_PREF, Context.MODE_PRIVATE)
+                .edit().remove(key).apply();
+    }
+
+    /** 退出登录时按前缀清空某个用户的缓存 */
+    @JavascriptInterface
+    public void removeOfflineKeys(String prefix) {
+        android.content.SharedPreferences prefs =
+                activity.getSharedPreferences(OFFLINE_PREF, Context.MODE_PRIVATE);
+        android.content.SharedPreferences.Editor editor = prefs.edit();
+        for (String key : prefs.getAll().keySet()) {
+            if (key.startsWith(prefix)) editor.remove(key);
+        }
+        editor.apply();
     }
 
     @JavascriptInterface

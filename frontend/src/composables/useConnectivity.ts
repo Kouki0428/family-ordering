@@ -8,8 +8,9 @@ let timer: ReturnType<typeof setInterval> | null = null
 export async function checkNasReachable(): Promise<boolean> {
   const native = !!(window as any).__APP_NATIVE__
   const base = (window as any).__APP_API_BASE__ || ''
-  // APK 直接访问 API 的 /health；浏览器走 nginx 的 /api/auth/me
-  const url = native ? `${base}/health` : '/api/auth/me'
+  // APK 直连后端 /health；浏览器用无需认证的静态 version.json，
+  // 避免 token 过期时 /api/auth/me 返回 401 被误判成 NAS 断网。
+  const url = native ? `${base}/health` : '/version.json'
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 3000)
   try {

@@ -8,6 +8,7 @@ import {
   offlineGetVersion,
   offlineSetVersion,
   offlineSave,
+  offlineSaveHistoryAll,
   offlineMergeMenus,
   offlineSetSyncAt,
   reportError,
@@ -77,8 +78,9 @@ export async function syncAll(): Promise<void> {
       jobs.push({
         key: 'history',
         run: async () => {
-          const data = await orderApi.history({ year: new Date().getFullYear() })
-          offlineSave('/api/orders/history', data)
+          // 不传 year 时后端返回所有年份，离线切到往年也能显示格子图
+          const data = await orderApi.history({})
+          offlineSaveHistoryAll(data)
           offlineSetVersion('history', state.history)
         },
       })

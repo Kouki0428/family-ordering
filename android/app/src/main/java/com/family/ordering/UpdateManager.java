@@ -93,6 +93,9 @@ public final class UpdateManager {
             AppConfig.writeRuntimeConfig(context, current);
         } catch (IOException ignored) {
         }
+        // 切换完成后清理热更新临时残留，避免多次更新后越积越多
+        deleteRecursive(new File(root, "old"));
+        deleteRecursive(new File(root, "update.zip"));
     }
 
     public static void check(Context context, Callback callback) {
