@@ -1,6 +1,7 @@
 package com.family.ordering;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -14,12 +15,26 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 
 public final class JsBridge {
+    private static final String OFFLINE_PREF = "family_ordering_offline";
     private final Activity activity;
     private final WebView webView;
 
     public JsBridge(Activity activity, WebView webView) {
         this.activity = activity;
         this.webView = webView;
+    }
+
+    /** 离线 GET 缓存：用原生 SharedPreferences 持久化，避免 file:// localStorage 不稳定 */
+    @JavascriptInterface
+    public void saveOffline(String key, String value) {
+        activity.getSharedPreferences(OFFLINE_PREF, Context.MODE_PRIVATE)
+                .edit().putString(key, value).commit();
+    }
+
+    @JavascriptInterface
+    public String loadOffline(String key) {
+        return activity.getSharedPreferences(OFFLINE_PREF, Context.MODE_PRIVATE)
+                .getString(key, null);
     }
 
     @JavascriptInterface

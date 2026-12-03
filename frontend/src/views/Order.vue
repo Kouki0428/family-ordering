@@ -419,12 +419,18 @@ onUnmounted(() => {
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin-bottom: var(--spacing-16); }
 .panel-head .panel-title { margin-bottom: 0; }
 .dish { cursor: pointer; }
-.my-order-list { display: grid; gap: var(--spacing-12); }
-.my-order { padding: var(--spacing-12) var(--spacing-16); border-radius: var(--r-md); background: rgba(228,239,235,0.42); border: 1px solid rgba(255,255,255,0.7); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(8px); }
-.my-order-head { display: flex; align-items: center; gap: var(--spacing-8); margin-bottom: var(--spacing-8); }
+.my-order-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--spacing-12);
+  align-items: start;
+}
+.my-order { min-width: 0; box-sizing: border-box; padding: var(--spacing-12) var(--spacing-16); border-radius: var(--r-md); background: rgba(228,239,235,0.42); border: 1px solid rgba(255,255,255,0.7); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(8px); }
+.my-order-head { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: var(--spacing-8); margin-bottom: var(--spacing-8); }
 .my-order-time { font-size: var(--text-label); color: var(--ink-faint); }
 .cancel-btn { margin-left: auto; padding: 3px 6px; }
-.my-order-item { display: flex; align-items: center; gap: var(--spacing-8); padding: 4px 0; font-size: var(--text-body); }
+.my-order-item { display: flex; align-items: center; gap: var(--spacing-8); min-width: 0; padding: 4px 0; font-size: var(--text-body); }
+.my-order-item > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .my-order-item .assignee { margin-left: auto; font-size: var(--text-label); color: var(--ink-faint); }
 .my-order-rating { display: flex; align-items: center; gap: 6px; padding: 2px 0 5px; font-size: var(--text-label); color: var(--ink-soft); }
 .my-order-rating > span:not(.rating-by) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

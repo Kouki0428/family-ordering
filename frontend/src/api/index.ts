@@ -17,16 +17,33 @@ api.interceptors.request.use(config => {
 })
 
 // ---- 离线缓存：GET 成功时缓存，断网时回退缓存，实现离线浏览 ----
+// APK 内 file:// 页面的 localStorage 不稳定，优先走原生 SharedPreferences 桥；浏览器仍用 localStorage
+const offlineBridge = () => {
+  const bridge = (window as any).AndroidApp
+  return bridge && typeof bridge.loadOffline === 'function' && typeof bridge.saveOffline === 'function'
+    ? bridge : null
+}
+const storeGet = (key: string): string | null => {
+  const bridge = offlineBridge()
+  if (bridge) return bridge.loadOffline(key)
+  try { return localStorage.getItem(key) } catch { return null }
+}
+const storeSet = (key: string, value: string) => {
+  const bridge = offlineBridge()
+  if (bridge) bridge.saveOffline(key, value)
+  else { try { localStorage.setItem(key, value) } catch { /* 容量满则忽略 */ } }
+}
+
 const CACHE_PREFIX = 'offline:get:'
 // 精确键：同一接口不同参数各存一份；路径键：参数不匹配时的兜底快照
 const cachePathKey = (config: any) => CACHE_PREFIX + (config.url || '')
 const cacheKey = (config: any) => cachePathKey(config) + ':' + JSON.stringify(config.params || {})
 const readCache = (config: any) => {
   try {
-    const exact = localStorage.getItem(cacheKey(config))
+    const exact = storeGet(cacheKey(config))
     if (exact) return JSON.parse(exact)
     // 参数变了（比如切换餐段）也要能离线看到最近一次成功加载的数据
-    const snapshot = localStorage.getItem(cachePathKey(config))
+    const snapshot = storeGet(cachePathKey(config))
     return snapshot ? JSON.parse(snapshot) : null
   } catch { return null }
 }
@@ -40,8 +57,8 @@ api.interceptors.response.use(
     if (method === 'get' && cfg.url && !cfg.url.includes('/auth/')) {
       try {
         const data = JSON.stringify(response.data)
-        localStorage.setItem(cacheKey(cfg), data)
-        localStorage.setItem(cachePathKey(cfg), data)
+        storeSet(cacheKey(cfg), data)
+        storeSet(cachePathKey(cfg), data)
       } catch { /* 容量满则忽略 */ }
     }
     return response
