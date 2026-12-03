@@ -38,8 +38,8 @@
           @update:model-value="selectedCategory = $event as string"
         />
         <div class="menu-grid">
-          <div v-for="menu in filteredMenus" :key="menu.id" class="dish" @click="openEdit(menu)">
-            <div class="dish-media"><img :src="resolveAssetUrl(menu.image_url) || defaultImage" :alt="menu.name" /></div>
+          <div v-for="menu in filteredMenus" :key="menu.id" class="dish" :class="{ 'dish-noimg': !resolveAssetUrl(menu.image_url) }" @click="openEdit(menu)">
+            <div v-if="resolveAssetUrl(menu.image_url)" class="dish-media"><img :src="resolveAssetUrl(menu.image_url)" :alt="menu.name" /></div>
             <div class="dish-body">
               <h3 class="dish-name">{{ menu.name }}</h3>
               <p class="dish-meta">{{ menu.category }} · {{ menu.description || '家的味道' }}</p>
@@ -218,7 +218,6 @@ const meals = [
 ]
 const mealOptions = computed(() => meals.map(m => ({ value: m.value, label: m.label })))
 const timeOptions = computed(() => quickTimes.map(t => ({ value: t, label: t })))
-const defaultImage = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"><rect fill="%23ece7dd" width="200" height="150"/><text x="100" y="80" font-size="15" fill="%23a89f8e" text-anchor="middle">家的味道</text></svg>'
 
 const selectedCategory = ref('全部')
 const categoryFilters = computed(() => ['全部', ...Array.from(new Set(menus.value.map(m => m.category).filter(Boolean)))])

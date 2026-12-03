@@ -1,5 +1,5 @@
 <template>
-  <div class="nb-root" v-if="showDock">
+  <div class="nb-root" v-if="showDock && unreadCount">
     <button class="nb-bell" type="button" :aria-label="`通知，${unreadCount} 条未读`" @click="open = !open">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
