@@ -345,18 +345,18 @@ body::before {
 .capsule-rail.capsule-fit { display: flex; width: 100%; }
 .capsule-rail.capsule-fit .capsule-item { flex: 1 1 0; min-width: 0; }
 /* 换行模式：分类过多时自动折行，滑块改为跟随目标行的 Y 坐标 */
-/* 换行模式：容器圆角保持单行时的高度/2（按钮 44px -> 22px）；胶囊等宽 + 放不下自动换行 */
+/* 换行模式：用 grid 让各行平均分配；容器圆角 = 单行容器高度/2（44px按钮+16px内边距 -> 30px） */
 .capsule-rail.capsule-wrap {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
   overflow-x: visible;
   width: 100%;
-  border-radius: 22px;
-  justify-content: center;
+  border-radius: 30px;
   --wrap-capsule-min: 88px;
 }
 .capsule-rail.capsule-wrap .capsule-item {
-  /* basis=最小宽度，可增长：同排等宽且撑满，放不下就换行 */
-  flex: 1 0 var(--wrap-capsule-min);
+  /* 胶囊自身圆角保持 999px（.capsule-item 默认即为 999px） */
+  width: 100%;
   min-width: var(--wrap-capsule-min);
 }
 

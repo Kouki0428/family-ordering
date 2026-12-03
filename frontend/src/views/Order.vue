@@ -49,11 +49,12 @@
           <h2 class="panel-title">{{ selectedMealType }}菜单 <span class="hint">点 + 加入，点菜品可编辑</span></h2>
           <el-button size="small" type="primary" @click="openAdd">+ 新增菜品</el-button>
         </div>
-        <div class="filter-capsule-wrap">
+        <div ref="filterCapsuleWrap" class="filter-capsule-wrap">
         <LiquidCapsule
           class="filter-capsule"
           tone="light"
           wrap
+          :columns="filterColumns"
           :options="categoryOptions"
           :model-value="selectedCategory"
           @update:model-value="selectedCategory = $event as string"
@@ -256,6 +257,17 @@ const timeOptions = computed(() => quickTimes.map(t => ({ value: t, label: t }))
 const selectedCategory = ref('全部')
 const categoryFilters = computed(() => ['全部', ...Array.from(new Set(menus.value.map(m => m.category).filter(Boolean)))])
 const categoryOptions = computed(() => categoryFilters.value.map(c => ({ value: c, label: c })))
+// 分类列数：按容器宽度算单行最多能放几个，再把总数平均分成多列（避免 5+2 这种不均）
+const FILTER_CAPSULE_MIN = 88
+const filterCapsuleWrap = ref<HTMLElement | null>(null)
+const filterWrapWidth = ref(0)
+const filterColumns = computed(() => {
+  const n = categoryOptions.value.length
+  if (!n) return 0
+  const maxPerRow = Math.max(1, Math.floor((filterWrapWidth.value || 600) / FILTER_CAPSULE_MIN))
+  const rows = Math.ceil(n / maxPerRow)
+  return Math.max(1, Math.ceil(n / rows))  // 每行尽量平均：7个分2行 -> 每行4 -> 4+3
+})
 const filteredMenus = computed(() => selectedCategory.value === '全部'
   ? menus.value
   : menus.value.filter(m => m.category === selectedCategory.value))
@@ -371,6 +383,14 @@ let removeCallback: (() => void) | null = null
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 onMounted(async () => {
   loadMenus(); loadMine(); loadToClaim()
+  // 测量分类容器宽度，用于计算平均列数（宽屏一行多个，窄屏自动折行且各行平均）
+  if (filterCapsuleWrap.value) {
+    const measure = () => { filterWrapWidth.value = filterCapsuleWrap.value?.clientWidth || 0 }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(filterCapsuleWrap.value)
+    onUnmounted(() => ro.disconnect())
+  }
   try { members.value = await usersApi.listSimple() } catch { /* 忽略 */ }
   removeCallback = onMessage((data) => {
     if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'order_deleted' || data.type === 'item_rated') {

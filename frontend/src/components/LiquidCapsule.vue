@@ -3,6 +3,7 @@
     ref="rail"
     class="capsule-rail"
     :class="[`capsule-${tone}`, { 'capsule-block': block, 'capsule-fit': fit, 'capsule-wrap': wrap, 'capsule-dragging': dragging }]"
+  :style="wrap && columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined"
     role="tablist"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
@@ -43,8 +44,9 @@ const props = withDefaults(defineProps<{
   tone?: 'dark' | 'light'
   block?: boolean
   fit?: boolean
-  wrap?: boolean  // 多选项换行模式：去掉滑动胶囊，用按钮选中态
-}>(), { tone: 'dark', block: false, fit: false, wrap: false })
+  wrap?: boolean  // 多选项换行模式：支持滑块跨行
+  columns?: number  // wrap 模式下的列数，用于各行平均分配
+}>(), { tone: 'dark', block: false, fit: false, wrap: false, columns: 0 })
 const emit = defineEmits<{ 'update:modelValue': [value: string | number] }>()
 
 const rail = ref<HTMLElement | null>(null)
