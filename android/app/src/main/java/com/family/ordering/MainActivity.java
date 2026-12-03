@@ -30,6 +30,7 @@ public final class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setupImmersiveStatusBar();
         setContentView(R.layout.activity_main);
 
         UpdateManager.installInitial(this);
@@ -78,6 +79,22 @@ public final class MainActivity extends AppCompatActivity {
         // 静默更新：后台下载/校验/切换，不弹提示也不打断当前页面；
         // 新资源在下次启动（或下次手动刷新）时自动生效。
         UpdateManager.check(this, (changed, message) -> Log.i("FamilyOrderUpdate", message));
+    }
+
+    /** 沉浸式状态栏：透明背景 + 深色图标 + 内容延伸到状态栏下方 */
+    private void setupImmersiveStatusBar() {
+        android.view.Window window = getWindow();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+        }
+        // Android 6+ 深色状态栏图标
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            android.view.View decor = window.getDecorView();
+            decor.setSystemUiVisibility(decor.getSystemUiVisibility()
+                    | android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        }
     }
 
     /** 把状态栏高度注入前端 --safe-top，配合沉浸式透明状态栏避免内容被遮挡 */

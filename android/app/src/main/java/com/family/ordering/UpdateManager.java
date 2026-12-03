@@ -44,9 +44,28 @@ public final class UpdateManager {
         return new File(webRoot(context), "current");
     }
 
-    /** 首次启动把 APK 内置的 dist 复制到可写目录，保证离线可打开 */
+    /** 首次启动把 APK 内置的 dist 复制到可写目录；若有待切换的新版本则原子替换 */
     public static void installInitial(Context context) {
+        File root = webRoot(context);
+        File next = new File(root, "new");
         File current = currentDir(context);
+
+        // 启动时切换：此时 WebView 还没加载 current，rename 不会造成白屏
+        if (new File(next, "index.html").exists()) {
+            File backup = new File(root, "old");
+            deleteRecursive(backup);
+            boolean ok = true;
+            if (current.exists() && !current.renameTo(backup)) ok = false;
+            if (ok && !next.renameTo(current)) ok = false;
+            if (ok) {
+                deleteRecursive(backup);
+            } else {
+                // 切换失败：恢复旧版本，丢弃 new
+                if (backup.exists() && !current.exists()) backup.renameTo(current);
+                deleteRecursive(next);
+            }
+        }
+
         if (!new File(current, "index.html").exists()) {
             deleteRecursive(current);
             current.mkdirs();
@@ -70,8 +89,15 @@ public final class UpdateManager {
                 JSONObject remote = new JSONObject(json);
                 String hash = remote.optString("hash", "");
                 if (hash.isEmpty()) throw new IOException("version.json 缺少 hash");
-                if (hash.equals(localHash(context))) {
+                String local = localHash(context);
+                if (hash.equals(local)) {
                     notifyDone(callback, false, message);
+                    return;
+                }
+                // 已下载待生效的版本：不重复下载
+                File pending = new File(new File(webRoot(context), "new"), "version.json");
+                if (pending.exists() && hash.equals(readHash(pending))) {
+                    notifyDone(callback, true, "前端已下载，下次启动生效");
                     return;
                 }
                 String zipUrl = AppConfig.getUpdateBase(context) + "/app-update.zip";
@@ -91,17 +117,11 @@ public final class UpdateManager {
                     out.write(json.getBytes(StandardCharsets.UTF_8));
                 }
 
-                File backup = new File(root, "old");
-                deleteRecursive(backup);
-                File current = currentDir(context);
-                if (current.exists() && !current.renameTo(backup)) throw new IOException("旧版本备份失败");
-                if (!next.renameTo(current)) {
-                    if (backup.exists()) backup.renameTo(current);
-                    throw new IOException("新版本切换失败");
-                }
-                deleteRecursive(backup);
+                // 不在这里切换目录：WebView 正在使用 current 里的资源，
+                // 后台 rename 会让当前页面资源失效变白屏。
+                // 标记待切换，下次启动时由 installInitial 原子替换。
                 changed = true;
-                message = "前端已更新到 " + remote.optString("version", "");
+                message = "前端已下载，下次启动生效";
             } catch (Exception e) {
                 message = "更新跳过：" + e.getMessage();
             }
@@ -115,7 +135,10 @@ public final class UpdateManager {
     }
 
     private static String localHash(Context context) {
-        File file = new File(currentDir(context), "version.json");
+        return readHash(new File(currentDir(context), "version.json"));
+    }
+
+    private static String readHash(File file) {
         if (!file.exists()) return "";
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
             return new JSONObject(reader.readLine()).optString("hash", "");
