@@ -3,6 +3,7 @@ import Order from '../views/Order.vue'
 import Admin from '../views/Admin.vue'
 import Kitchen from '../views/Kitchen.vue'
 import Login from '../views/Login.vue'
+import Profile from '../views/Profile.vue'
 import { authApi } from '../api'
 
 const router = createRouter({
@@ -13,6 +14,7 @@ const router = createRouter({
     { path: '/order', component: Order, name: 'order', meta: { requiresAuth: true } },
     { path: '/admin', component: Admin, name: 'admin', meta: { requiresAuth: true, adminOnly: true } },
     { path: '/kitchen', component: Kitchen, name: 'kitchen' },
+    { path: '/profile', component: Profile, name: 'profile', meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/login' },
   ],
 })

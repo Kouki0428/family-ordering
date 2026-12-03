@@ -1,5 +1,5 @@
 """订单管理 API：菜品级四区流转（待认领 / 待掌勺 / 制作中 / 已完成）"""
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,6 +17,7 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 MEAL_TYPES = ("早餐", "午餐", "晚餐", "夜宵")
 MEAL_TIMES = {"早餐": "07:00", "午餐": "13:00", "晚餐": "18:00", "夜宵": "00:00"}
 CANCELLED = "已取消"
+DONE_KEEP_HOURS = 8  # 完成菜品在后厨看板保留时长
 ZONE_CLAIM = "待认领"
 ZONE_COOK = "待掌勺"
 ZONE_MAKING = "制作中"
@@ -79,6 +80,33 @@ def _derive_status(items: List[dict]) -> str:
     if ZONE_COOK in zones:
         return ZONE_COOK
     return ZONE_MAKING
+
+
+def _done_at(item: dict, order: Order) -> Optional[datetime]:
+    """菜品完成时间：优先 item 上的 done_at，兼容历史数据用订单 updated_at"""
+    raw = item.get("done_at")
+    if not raw:
+        raw = order.updated_at
+    if isinstance(raw, datetime):
+        return raw
+    if isinstance(raw, str):
+        try:
+            return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return None
+
+
+def _is_done_expired(item: dict, order: Order, now: datetime) -> bool:
+    """已完成菜品是否超过保留时长"""
+    if item.get("zone") != ZONE_DONE:
+        return False
+    done = _done_at(item, order)
+    if not done:
+        return False
+    if done.tzinfo is not None:
+        done = done.replace(tzinfo=None)
+    return done < now - timedelta(hours=DONE_KEEP_HOURS)
 
 
 def _normalize_items(order: Order) -> List[dict]:
@@ -155,14 +183,19 @@ async def broadcast_order_created(order: Order, db: Session):
 @router.get("/active", response_model=List[OrderOut])
 def list_active_orders(db: Session = Depends(get_db)):
     """后厨看板：返回所有含未完成菜品的订单（内网只读）"""
+    now = datetime.utcnow()
     orders = db.query(Order).order_by(Order.created_at.asc()).all()
     result = []
     for order in orders:
         if order.cancelled:
             continue
         items = _normalize_items(order)
-        if any(i.get("zone") in ACTIVE_ZONES for i in items):
-            result.append(_serialize_order(order, _order_username(db, order)))
+        # 已完成菜品超过保留时长的从看板剔除；保留期内的已完成菜品仍显示在「已完成」区
+        kept = [i for i in items if not _is_done_expired(i, order, now)]
+        if kept:
+            serialized = _serialize_order(order, _order_username(db, order))
+            serialized["items"] = kept
+            result.append(serialized)
     return result
 
 
@@ -317,6 +350,8 @@ async def update_item_zone(
     item["zone"] = update.zone
     if update.zone == ZONE_COOK and old_zone == ZONE_CLAIM:
         item["claimed_by"] = current_user.id
+    if update.zone == ZONE_DONE:
+        item["done_at"] = datetime.utcnow().isoformat()
     order.items = items
     order.status = _derive_status(items)
     flag_modified(order, "items")

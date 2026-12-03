@@ -14,6 +14,7 @@
             <button @click="router.push('/order')">🍽️ 报餐</button>
             <button class="active">🍳 后厨</button>
             <button v-if="isAdmin" @click="router.push('/admin')">⚙️ 管理</button>
+            <button @click="router.push('/profile')">👤 我的</button>
           </nav>
           <span class="chip">👤 {{ user?.username }}</span>
           <span class="chip" :class="wsConnected ? 'teal' : 'coral'"><i class="dot"></i>{{ wsConnected ? '已连接' : '已断开' }}</span>

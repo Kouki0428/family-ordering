@@ -14,6 +14,7 @@
             <button @click="router.push('/order')">🍽️ 报餐</button>
             <button @click="router.push('/kitchen')">🍳 后厨</button>
             <button class="active">⚙️ 管理</button>
+            <button @click="router.push('/profile')">👤 我的</button>
           </nav>
           <span class="chip" :class="wsConnected ? 'teal' : 'coral'"><i class="dot"></i>{{ wsConnected ? '实时同步' : '已断开' }}</span>
           <span class="chip">👤 {{ user?.username }}</span>

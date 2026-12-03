@@ -14,6 +14,7 @@
             <button class="active">🍽️ 报餐</button>
             <button @click="router.push('/kitchen')">🍳 后厨</button>
             <button v-if="isAdmin" @click="router.push('/admin')">⚙️ 管理</button>
+            <button @click="router.push('/profile')">👤 我的</button>
           </nav>
           <span class="chip" :class="wsConnected ? 'teal' : 'coral'"><i class="dot"></i>{{ wsConnected ? '实时同步' : '已断开' }}</span>
           <span class="chip">{{ user?.username }}</span>
@@ -45,8 +46,11 @@
           <h2 class="panel-title">{{ selectedMealType }}菜单 <span class="hint">点 + 加入，点菜品可编辑</span></h2>
           <el-button size="small" type="primary" @click="openAdd">+ 新增菜品</el-button>
         </div>
+        <div class="category-filter">
+          <button v-for="c in categoryFilters" :key="c" :class="{ active: selectedCategory === c }" @click="selectedCategory = c">{{ c }}</button>
+        </div>
         <div class="menu-grid">
-          <div v-for="menu in menus" :key="menu.id" class="dish" @click="openEdit(menu)">
+          <div v-for="menu in filteredMenus" :key="menu.id" class="dish" @click="openEdit(menu)">
             <div class="dish-media"><img :src="menu.image_url || defaultImage" :alt="menu.name" /></div>
             <div class="dish-body">
               <h3 class="dish-name">{{ menu.name }}</h3>
@@ -188,6 +192,12 @@ const meals = [
 ]
 const defaultImage = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150"><rect fill="%23ece7dd" width="200" height="150"/><text x="100" y="80" font-size="15" fill="%23a89f8e" text-anchor="middle">家的味道</text></svg>'
 
+const selectedCategory = ref('全部')
+const categoryFilters = computed(() => ['全部', ...Array.from(new Set(menus.value.map(m => m.category).filter(Boolean)))])
+const filteredMenus = computed(() => selectedCategory.value === '全部'
+  ? menus.value
+  : menus.value.filter(m => m.category === selectedCategory.value))
+
 const cartCount = computed(() => cart.value.reduce((s, i) => s + i.quantity, 0))
 const toClaimItems = computed(() => {
   const out: any[] = []
@@ -296,6 +306,9 @@ onUnmounted(() => {
 .claim-banner p { margin: 3px 0 0; font-size: 12px; color: var(--ink-soft); }
 .claim-arrow { margin-left: auto; font-size: 24px; color: var(--ink-faint); }
 .checkout-time { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,0.42); border: 1px solid rgba(255,255,255,0.7); }
+.category-filter { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.category-filter button { border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.66); color: var(--ink-soft); padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 12px; cursor: pointer; }
+.category-filter button.active { color: var(--warm-deep); background: rgba(255,226,176,0.72); font-weight: 600; border-color: rgba(242,163,60,0.5); }
 .time-label { font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
 .time-quick { display: flex; gap: 6px; flex-wrap: wrap; }
 .time-quick button { border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.66); color: var(--ink-soft); padding: 6px 10px; border-radius: 12px; font: inherit; font-size: 12px; cursor: pointer; }
