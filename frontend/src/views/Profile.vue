@@ -12,8 +12,7 @@
           </div>
           <div class="profile-actions">
             <el-button v-if="isNativeApp" class="profile-btn" size="small" @click="openNativeSettings">服务器设置</el-button>
-            <el-button class="profile-btn" size="small" @click="openUsername">改用户名</el-button>
-            <el-button class="profile-btn" size="small" @click="openPassword">改密码</el-button>
+            <el-button class="profile-btn" size="small" @click="openAccount">修改消息</el-button>
             <el-button class="profile-btn" type="danger" text size="small" @click="logout">退出登录</el-button>
           </div>
         </div>
@@ -178,23 +177,22 @@
       </div>
     </div>
 
-    <el-dialog v-model="usernameDialog" title="修改用户名" width="min(380px, 92vw)" align-center>
-      <el-input v-model="newUsername" maxlength="30" placeholder="输入新用户名" @keyup.enter="saveUsername" />
-      <template #footer>
-        <el-button @click="usernameDialog = false">取消</el-button>
-        <el-button type="primary" :disabled="!newUsername.trim()" @click="saveUsername">保存</el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog v-model="passwordDialog" title="修改密码" width="min(380px, 92vw)" align-center>
-      <div class="password-form">
-        <el-input v-model="oldPassword" type="password" show-password placeholder="当前密码" />
-        <el-input v-model="newPassword" type="password" show-password placeholder="新密码（至少 4 位）" />
-        <el-input v-model="confirmPassword" type="password" show-password placeholder="再次输入新密码" @keyup.enter="savePassword" />
+    <el-dialog v-model="accountDialog" title="修改消息" width="min(400px, 92vw)" align-center>
+      <div class="account-form">
+        <div class="account-field">
+          <label>用户名</label>
+          <el-input v-model="newUsername" maxlength="30" placeholder="输入新用户名" />
+        </div>
+        <div class="account-sep">修改密码（留空则不修改）</div>
+        <div class="password-form">
+          <el-input v-model="oldPassword" type="password" show-password placeholder="当前密码" />
+          <el-input v-model="newPassword" type="password" show-password placeholder="新密码（至少 4 位）" />
+          <el-input v-model="confirmPassword" type="password" show-password placeholder="再次输入新密码" @keyup.enter="saveAccount" />
+        </div>
       </div>
       <template #footer>
-        <el-button @click="passwordDialog = false">取消</el-button>
-        <el-button type="primary" :disabled="!oldPassword || !newPassword" @click="savePassword">保存</el-button>
+        <el-button @click="accountDialog = false">取消</el-button>
+        <el-button type="primary" :disabled="!canSaveAccount" @click="saveAccount">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -226,12 +224,15 @@ const tabOptions = [
 const activeTab = ref((route.query.tab as string) || 'history')
 
 const activeFilter = ref('全部')
-const usernameDialog = ref(false)
+const accountDialog = ref(false)
 const newUsername = ref('')
-const passwordDialog = ref(false)
 const oldPassword = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
+// 用户名有变化，或密码三项全部填写时才可保存（单独改用户名也允许）
+const nameChanged = computed(() => !!newUsername.value.trim() && newUsername.value.trim() !== user.value.username)
+const passwordFilled = computed(() => !!(oldPassword.value || newPassword.value || confirmPassword.value))
+const canSaveAccount = computed(() => nameChanged.value || passwordFilled.value)
 const filters = ['全部', '进行中', '已完成', '已取消']
 const filterOptions = filters.map(f => ({ value: f, label: f }))
 
@@ -382,28 +383,44 @@ const statusClass = (s: string) => s === '已完成' ? 'teal' : s === '已取消
 const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : zone === '已取消' ? 'void' : ''
 const formatDate = (d: string) => d ? new Date(d).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
 const shortDate = (d?: string) => d ? d.slice(5).replace('-', '/') + ' ' : ''
-const openUsername = () => { newUsername.value = user.value.username || ''; usernameDialog.value = true }
-const saveUsername = async () => {
-  const name = newUsername.value.trim()
-  if (!name) return
-  try {
-    const updated = await authApi.updateUsername(name)
-    user.value = { ...user.value, ...updated }
-    localStorage.setItem('user', JSON.stringify(user.value))
-    usernameDialog.value = false
-    ElMessage.success('用户名已更新')
-  } catch (e: any) { reportError(e, '修改失败') }
+const openAccount = () => {
+  newUsername.value = user.value.username || ''
+  oldPassword.value = ''; newPassword.value = ''; confirmPassword.value = ''
+  accountDialog.value = true
 }
-const openPassword = () => { oldPassword.value = ''; newPassword.value = ''; confirmPassword.value = ''; passwordDialog.value = true }
-const savePassword = async () => {
-  if (!oldPassword.value || !newPassword.value) return
-  if (newPassword.value !== confirmPassword.value) { ElMessage.warning('两次输入的新密码不一致'); return }
-  try {
-    await authApi.changePassword(oldPassword.value, newPassword.value)
-    passwordDialog.value = false
-    oldPassword.value = ''; newPassword.value = ''; confirmPassword.value = ''
-    ElMessage.success('密码已修改')
-  } catch (e: any) { reportError(e, '修改失败') }
+const saveAccount = async () => {
+  if (!canSaveAccount.value) return
+  // 密码三项必须齐全且两次一致（只填一部分视为要改密码）
+  if (passwordFilled.value) {
+    if (!oldPassword.value || !newPassword.value || !confirmPassword.value) {
+      ElMessage.warning('请填写完整当前密码和新密码'); return
+    }
+    if (newPassword.value !== confirmPassword.value) {
+      ElMessage.warning('两次输入的新密码不一致'); return
+    }
+  }
+  const done: string[] = []
+  // 用户名和密码分别提交，互不影响：改用户名失败不代表密码没改成功
+  if (nameChanged.value) {
+    try {
+      const name = newUsername.value.trim()
+      const updated = await authApi.updateUsername(name)
+      user.value = { ...user.value, ...updated }
+      localStorage.setItem('user', JSON.stringify(user.value))
+      done.push('用户名')
+    } catch (e: any) { reportError(e, '用户名修改失败') }
+  }
+  if (passwordFilled.value) {
+    try {
+      await authApi.changePassword(oldPassword.value, newPassword.value)
+      done.push('密码')
+      oldPassword.value = ''; newPassword.value = ''; confirmPassword.value = ''
+    } catch (e: any) { reportError(e, '密码修改失败') }
+  }
+  if (done.length) {
+    accountDialog.value = false
+    ElMessage.success(`${done.join('、')}已修改`)
+  }
 }
 const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); router.replace('/login') }
 
@@ -428,6 +445,10 @@ onUnmounted(() => { stopConnectivityCheck(); if (removeCallback) removeCallback(
 .profile-btn { min-width: 88px; }
 .role-chip { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .password-form { display: flex; flex-direction: column; gap: 12px; }
+.account-form { display: flex; flex-direction: column; gap: 10px; }
+.account-field { display: flex; flex-direction: column; gap: 6px; }
+.account-field label { font-size: var(--text-label); color: var(--ink-soft); }
+.account-sep { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--color-glass-mist); font-size: var(--text-label); color: var(--ink-soft); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); flex-wrap: wrap; margin-bottom: var(--spacing-16); }
 .panel-head .panel-title { margin-bottom: 0; }
 .history-list { display: grid; gap: var(--spacing-12); }
