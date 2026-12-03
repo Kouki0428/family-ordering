@@ -316,11 +316,13 @@ body::before {
 
 .panel { padding: var(--card-padding); margin-bottom: var(--spacing-24); }
 .panel-title {
-  display: flex; align-items: center; gap: var(--spacing-8);
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px var(--spacing-8);
   margin: 0 0 var(--spacing-16);
   font-size: var(--text-subheading); font-weight: var(--font-weight-semibold);
   line-height: var(--leading-subheading);
 }
+/* hint 作为整体，空间不够时换到下一行，不挤占主标题 */
+.panel-title .hint:not(.phrase-group) { white-space: nowrap; }
 .panel-title .hint { font-size: var(--text-label); font-weight: var(--font-weight-regular); color: var(--ink-faint); }
 /* 中文断句：词组整体不可拆，词组之间可换行且不产生间隙 */
 .nowrap { white-space: nowrap; }

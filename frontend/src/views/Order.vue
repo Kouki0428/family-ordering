@@ -46,7 +46,7 @@
       <!-- 菜单 -->
       <div class="panel glass glass-lip">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="phrase-group"><span class="nowrap">{{ selectedMealType }}</span><wbr /><span class="nowrap">菜单</span></span> <span class="hint">点 + 加入，点菜品可编辑</span></h2>
+          <h2 class="panel-title"><span class="phrase-group"><span class="nowrap">{{ selectedMealType }}</span><wbr /><span class="nowrap">菜单</span></span> <span class="hint phrase-group"><span class="nowrap">点 + 加入，</span><wbr /><span class="nowrap">点菜品可编辑</span></span></h2>
           <el-button size="small" type="primary" @click="openAdd">+ 新增菜品</el-button>
         </div>
         <LiquidCapsule
