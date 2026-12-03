@@ -65,26 +65,49 @@
       </div>
 
       <!-- 通知 -->
-      <div v-else class="panel glass glass-lip">
-        <h2 class="panel-title">通知设置 <span class="hint">邮箱通知走公网，手机在外网也能收到</span></h2>
-        <div class="notify-form">
-          <div class="notify-row">
-            <label>收件邮箱</label>
-            <el-input v-model="notifyCfg.notify_email" placeholder="留空则不接收邮件通知" />
+      <div v-else class="notify-page">
+        <!-- 系统通知 -->
+        <div class="panel glass glass-lip">
+          <div class="panel-head">
+            <h2 class="panel-title">系统通知 <span class="hint">应用内铃铛 + 手机推送</span></h2>
+            <el-switch v-model="notifyCfg.notify_system" active-text="开启" inactive-text="关闭" />
           </div>
-          <div class="notify-row">
-            <label>接收的消息</label>
-            <div class="notify-types">
-              <el-checkbox v-for="t in notifyTypeOptions" :key="t.value" v-model="checkedTypes" :value="t.value">
-                {{ t.label }}
-              </el-checkbox>
+          <div class="notify-form">
+            <div class="notify-row">
+              <label>接收的消息</label>
+              <div class="notify-types">
+                <el-checkbox v-for="t in notifyTypeOptions" :key="t.value" v-model="checkedSystemTypes" :value="t.value" :disabled="!notifyCfg.notify_system">
+                  {{ t.label }}
+                </el-checkbox>
+              </div>
             </div>
           </div>
+          <p class="tip">关闭后不再弹应用内通知、不显示铃铛角标，也不推手机系统通知。不勾选任何类型则接收全部。</p>
         </div>
+
+        <!-- 邮箱通知 -->
+        <div class="panel glass glass-lip">
+          <h2 class="panel-title">邮箱通知 <span class="hint">走公网，手机在外网也能收到</span></h2>
+          <div class="notify-form">
+            <div class="notify-row">
+              <label>收件邮箱</label>
+              <el-input v-model="notifyCfg.notify_email" placeholder="留空则不接收邮件通知" />
+            </div>
+            <div class="notify-row">
+              <label>接收的消息</label>
+              <div class="notify-types">
+                <el-checkbox v-for="t in notifyTypeOptions" :key="t.value" v-model="checkedTypes" :value="t.value">
+                  {{ t.label }}
+                </el-checkbox>
+              </div>
+            </div>
+          </div>
+          <p class="tip">不勾选任何类型则接收全部。发件邮箱由管理员在「管理 → 邮件设置」中配置。</p>
+        </div>
+
         <div class="notify-actions">
           <el-button type="primary" @click="saveNotify">保存设置</el-button>
         </div>
-        <p class="tip">不勾选任何类型则默认接收全部通知。发件邮箱由管理员在「管理 → 邮件设置」中配置。</p>
       </div>
     </div>
 
@@ -116,6 +139,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { authApi, orderApi, settingsApi } from '../api'
 import { useWebSocket } from '../composables/useWebSocket'
+import { setSystemNotifyPref } from '../composables/useNotifications'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 import { isNativeApp, openNativeSettings } from '../utils/native'
 
@@ -148,7 +172,13 @@ const notifyTypeOptions = [
   { value: 'item_rated', label: '菜品评价' },
   { value: 'order_cancelled', label: '订单取消' },
 ]
-const notifyCfg = ref({ notify_email: '', notify_types: [] as string[] })
+const notifyCfg = ref({
+  notify_system: true,
+  notify_system_types: [] as string[],
+  notify_email: '',
+  notify_types: [] as string[],
+})
+const checkedSystemTypes = ref<string[]>([])
 const checkedTypes = ref<string[]>([])
 
 const filteredOrders = computed(() => {
@@ -164,14 +194,31 @@ const loadOrders = async () => {
 const loadNotify = async () => {
   try {
     const r = await settingsApi.getNotify()
-    notifyCfg.value = { notify_email: r.notify_email || '', notify_types: r.notify_types || [] }
+    notifyCfg.value = {
+      notify_system: r.notify_system !== false,
+      notify_system_types: r.notify_system_types || [],
+      notify_email: r.notify_email || '',
+      notify_types: r.notify_types || [],
+    }
+    checkedSystemTypes.value = [...(r.notify_system_types || [])]
     checkedTypes.value = [...(r.notify_types || [])]
+    setSystemNotifyPref({ enabled: notifyCfg.value.notify_system, types: checkedSystemTypes.value })
   } catch { /* ignore */ }
 }
 const saveNotify = async () => {
   try {
-    const payload = { notify_email: notifyCfg.value.notify_email, notify_types: checkedTypes.value }
+    const payload = {
+      notify_system: notifyCfg.value.notify_system,
+      notify_system_types: checkedSystemTypes.value,
+      notify_email: notifyCfg.value.notify_email,
+      notify_types: checkedTypes.value,
+    }
     await settingsApi.saveNotify(payload)
+    // 立即在当前页面生效
+    setSystemNotifyPref({ enabled: payload.notify_system, types: payload.notify_system_types })
+    // 同步到 APK 原生层，让 PushService 按新偏好推送
+    const bridge = (window as any).AndroidApp
+    if (bridge?.setNotifyPrefs) bridge.setNotifyPrefs(JSON.stringify(payload))
     ElMessage.success('通知设置已保存')
   } catch (e: any) { ElMessage.error(e.response?.data?.detail || '保存失败') }
 }
@@ -236,6 +283,7 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .zone-tag.warm { color: #6B4A1B; background: rgba(244,236,219,0.94); }
 .zone-tag.teal { color: #1F5B56; background: rgba(222,239,235,0.94); }
 .zone-tag.coral { color: #8B3F3F; background: rgba(247,232,232,0.94); }
+.notify-page { display: grid; gap: var(--spacing-16); }
 .notify-form { display: grid; gap: var(--spacing-16); margin-top: var(--spacing-16); }
 .notify-row { display: grid; grid-template-columns: 110px 1fr; align-items: start; gap: var(--spacing-12); }
 .notify-row label { font-size: var(--text-label); color: var(--ink-soft); padding-top: 8px; }

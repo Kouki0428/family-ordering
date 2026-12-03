@@ -28,6 +28,11 @@ public final class JsBridge {
     }
 
     @JavascriptInterface
+    public void setNotifyPrefs(String json) {
+        AppConfig.setNotifyPref(activity, json);
+    }
+
+    @JavascriptInterface
     public String getServerHost() {
         return AppConfig.getHost(activity);
     }

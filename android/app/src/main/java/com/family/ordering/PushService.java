@@ -184,6 +184,8 @@ public final class PushService extends Service {
                 default:
                     return;
             }
+            // 按用户在「我的→通知→系统通知」里的偏好过滤
+            if (!AppConfig.notifyAllowed(this, type)) return;
             // 页面不在前台时记入未读，供下次打开时铃铛显示
             if (!MainActivity.isForeground()) {
                 String t = "order_created".equals(type) ? "warning"

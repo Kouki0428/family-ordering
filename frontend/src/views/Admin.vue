@@ -265,8 +265,8 @@ onMounted(() => {
   removeCallback = onMessage((data) => {
     if (data.type === 'order_created' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'order_deleted') {
       loadOrders()
-      if (data.type === 'order_created') showNotification('新订单', `订单 #${data.data?.order?.id} 已提交`, 'warning')
-      else if (data.type === 'order_status_changed') showNotification('订单更新', `订单 #${data.data?.order?.id} 状态已更新为 ${data.data?.order?.status}`, 'success')
+      if (data.type === 'order_created') showNotification('新订单', `订单 #${data.data?.order?.id} 已提交`, 'warning', 'order_created')
+      else if (data.type === 'order_status_changed') showNotification('订单更新', `订单 #${data.data?.order?.id} 状态已更新为 ${data.data?.order?.status}`, 'success', 'order_status_changed')
     }
   })
 })

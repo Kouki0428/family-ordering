@@ -1,6 +1,6 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { ElNotification } from 'element-plus'
-import { addUnread, mergeNative, type UnreadItem } from './useNotifications'
+import { addUnread, mergeNative, systemNotifyAllowed, type UnreadItem } from './useNotifications'
 
 let ws: WebSocket | null = null
 let reconnectTimer: any = null
@@ -142,7 +142,14 @@ export function useWebSocket() {
  * 显示通知：始终记入未读中心；页面可见时额外弹 ElNotification。
  * 页面不可见（切到后台/锁屏）时只记未读，下次打开点铃铛可看。
  */
-export function showNotification(title: string, message: string, type: 'success' | 'warning' | 'info' | 'error' = 'info') {
+export function showNotification(
+  title: string,
+  message: string,
+  type: 'success' | 'warning' | 'info' | 'error' = 'info',
+  eventType = '',
+) {
+  // 系统通知总开关 + 类型过滤（未传类型则按总开关放行）
+  if (!systemNotifyAllowed(eventType)) return
   addUnread(title, message, type)
   if (typeof document !== 'undefined' && document.hidden) return
   ElNotification({

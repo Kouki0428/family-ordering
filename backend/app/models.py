@@ -14,7 +14,9 @@ class User(Base):
     password = Column(String(128), nullable=False)  # bcrypt 加密
     is_admin = Column(Boolean, nullable=False, default=False)  # 是否管理员
     notify_email = Column(String(120), default="")  # 接收通知的邮箱
-    notify_types = Column(JSON, default=list)  # 接收的消息类型列表
+    notify_types = Column(JSON, default=list)  # 邮箱接收的消息类型列表
+    notify_system = Column(Boolean, default=True)  # 是否开启系统通知（铃铛/APK推送）
+    notify_system_types = Column(JSON, default=list)  # 系统通知接收的消息类型列表
     created_at = Column(DateTime, default=datetime.utcnow)
 
 

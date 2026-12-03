@@ -70,6 +70,10 @@ def _migrate_users_table():
             conn.execute(text("ALTER TABLE users ADD COLUMN notify_email VARCHAR(120) DEFAULT ''"))
         if "notify_types" not in columns:
             conn.execute(text("ALTER TABLE users ADD COLUMN notify_types JSON DEFAULT '[]'"))
+        if "notify_system" not in columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN notify_system BOOLEAN DEFAULT 1"))
+        if "notify_system_types" not in columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN notify_system_types JSON DEFAULT '[]'"))
 
 
 def _migrate_order_items():

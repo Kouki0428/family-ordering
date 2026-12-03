@@ -9,7 +9,39 @@ export interface UnreadItem {
 }
 
 const STORAGE_KEY = 'family_ordering_unread'
+const PREF_KEY = 'family_ordering_notify_pref'
 const MAX_ITEMS = 50
+
+// 系统通知偏好（全局单例）：开关 + 接收类型
+export interface SystemNotifyPref {
+  enabled: boolean
+  types: string[]
+}
+const sysPref = ref<SystemNotifyPref>(loadPref())
+
+function loadPref(): SystemNotifyPref {
+  try {
+    const raw = localStorage.getItem(PREF_KEY)
+    if (!raw) return { enabled: true, types: [] }
+    const p = JSON.parse(raw)
+    return { enabled: p.enabled !== false, types: Array.isArray(p.types) ? p.types : [] }
+  } catch {
+    return { enabled: true, types: [] }
+  }
+}
+
+/** 更新系统通知偏好（保存设置时调用，立即生效） */
+export function setSystemNotifyPref(pref: SystemNotifyPref) {
+  sysPref.value = pref
+  try { localStorage.setItem(PREF_KEY, JSON.stringify(pref)) } catch { /* ignore */ }
+}
+
+/** 判断某类系统通知是否开启 */
+export function systemNotifyAllowed(eventType: string): boolean {
+  if (!sysPref.value.enabled) return false
+  const types = sysPref.value.types
+  return !types.length || types.includes(eventType)
+}
 
 // 全局单例未读列表
 const items = ref<UnreadItem[]>(load())

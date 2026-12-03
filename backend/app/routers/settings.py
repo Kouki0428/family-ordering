@@ -25,6 +25,10 @@ class MailConfigIn(BaseModel):
 
 
 class NotifyIn(BaseModel):
+    # 系统通知（铃铛 / APK 推送）
+    notify_system: bool = True
+    notify_system_types: List[str] = []
+    # 邮箱通知
     notify_email: str = ""
     notify_types: List[str] = []
 
@@ -82,6 +86,8 @@ async def test_mail(db: Session = Depends(get_db), current_user=Depends(get_curr
 def get_notify(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
     """读取自己的通知偏好"""
     return {
+        "notify_system": current_user.notify_system if current_user.notify_system is not None else True,
+        "notify_system_types": current_user.notify_system_types or [],
         "notify_email": current_user.notify_email or "",
         "notify_types": current_user.notify_types or [],
     }
@@ -93,7 +99,14 @@ def update_notify(data: NotifyIn, db: Session = Depends(get_db), current_user=De
     user = db.query(User).filter(User.id == current_user.id).first()
     if not user:
         raise HTTPException(status_code=404, detail="用户不存在")
+    user.notify_system = data.notify_system
+    user.notify_system_types = data.notify_system_types
     user.notify_email = data.notify_email.strip()
     user.notify_types = data.notify_types
     db.commit()
-    return {"notify_email": user.notify_email, "notify_types": user.notify_types}
+    return {
+        "notify_system": user.notify_system,
+        "notify_system_types": user.notify_system_types,
+        "notify_email": user.notify_email,
+        "notify_types": user.notify_types,
+    }
