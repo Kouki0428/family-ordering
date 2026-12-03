@@ -60,6 +60,18 @@ export const menuApi = {
   delete: (id: number) => api.delete(`/api/menus/${id}`).then(r => r.data),
 }
 
+// 图片上传（本地存储，无需图床）
+export const uploadApi = {
+  image: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return api.post('/api/uploads/', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    }).then(r => r.data as { url: string; filename: string; size: number })
+  },
+}
+
 // 订单相关
 export const orderApi = {
   listAll: () => api.get('/api/orders/all').then(r => r.data),

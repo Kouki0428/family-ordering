@@ -11,6 +11,7 @@ services:
       - ./data:/data
     environment:
       - DB_PATH=/data/ordering.db
+      - UPLOAD_DIR=/data/uploads
       - CORS_ORIGINS=*
     networks:
       - ordering-net

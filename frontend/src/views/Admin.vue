@@ -117,7 +117,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="描述"><el-input v-model="menuForm.description" type="textarea" /></el-form-item>
-        <el-form-item label="图片URL"><el-input v-model="menuForm.image_url" placeholder="https://..." /></el-form-item>
+        <el-form-item label="图片"><ImageUpload v-model="menuForm.image_url" /></el-form-item>
         <el-form-item label="是否可售"><el-switch v-model="menuForm.is_available" /></el-form-item>
       </el-form>
       <template #footer>
@@ -134,6 +134,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { menuApi, orderApi, authApi, usersApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
+import ImageUpload from '../components/ImageUpload.vue'
 
 const router = useRouter()
 const { wsConnected, onMessage } = useWebSocket()

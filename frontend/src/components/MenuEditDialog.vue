@@ -17,8 +17,8 @@
       <el-form-item label="描述">
         <el-input v-model="form.description" type="textarea" :rows="2" placeholder="可填口味、食材等" />
       </el-form-item>
-      <el-form-item label="图片URL">
-        <el-input v-model="form.image_url" placeholder="留空则显示默认图" />
+      <el-form-item label="图片">
+        <ImageUpload v-model="form.image_url" />
       </el-form-item>
       <el-form-item label="是否可售">
         <el-switch v-model="form.is_available" />
@@ -36,6 +36,7 @@
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { menuApi } from '../api'
+import ImageUpload from './ImageUpload.vue'
 
 const props = defineProps<{ modelValue: boolean; initialMeal?: string; editMenu?: any }>()
 const emit = defineEmits<{

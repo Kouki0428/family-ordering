@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.database import init_db
 from app.websocket import manager
-from app.routers import menus, orders, auth, users
+from app.routers import menus, orders, auth, users, uploads
 
 
 @asynccontextmanager
@@ -40,6 +40,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(menus.router)
 app.include_router(orders.router)
+app.include_router(uploads.router)
 
 
 @app.get("/")
