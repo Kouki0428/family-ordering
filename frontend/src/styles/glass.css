@@ -462,7 +462,7 @@ body.el-popup-parent--hidden .glass-page .capsule-thumb {
 /* ============================================================
    菜品网格 / 订单 / 后厨：稳定实色信息卡
    ============================================================ */
-.menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--spacing-16); }
+.menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-items: start; gap: var(--spacing-16); }
 .dish {
   position: relative;
   overflow: hidden;
