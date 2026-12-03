@@ -24,8 +24,12 @@ ZONE_CLAIM = "待认领"
 ZONE_COOK = "待掌勺"
 ZONE_MAKING = "制作中"
 ZONE_DONE = "已完成"
-ZONES = (ZONE_CLAIM, ZONE_COOK, ZONE_MAKING, ZONE_DONE)
+ZONE_CANCELLED = "已取消"  # 菜品级超时自动取消
+ZONES = (ZONE_CLAIM, ZONE_COOK, ZONE_MAKING, ZONE_DONE, ZONE_CANCELLED)
 ACTIVE_ZONES = (ZONE_CLAIM, ZONE_COOK, ZONE_MAKING)
+# 超时规则：待认领/待掌勺 超过用餐时间 N 小时自动取消；制作中 超过 N 小时自动完成
+CANCEL_AFTER_MEAL_HOURS = 24
+AUTO_DONE_AFTER_MAKING_HOURS = 24
 VALID_STATUSES = ("待确认", "预订", "已完成", ZONE_CLAIM, ZONE_COOK, ZONE_MAKING, ZONE_DONE)
 
 
@@ -81,7 +85,8 @@ def _item_zone(assignee_id: Optional[int], orderer_id: Optional[int]) -> str:
 
 
 def _derive_status(items: List[dict]) -> str:
-    zones = {i.get("zone", ZONE_COOK) for i in items}
+    # 已取消菜品不参与订单状态汇总
+    zones = {i.get("zone", ZONE_COOK) for i in items if i.get("zone") != ZONE_CANCELLED}
     if not zones or all(z == ZONE_DONE for z in zones):
         return ZONE_DONE
     if ZONE_CLAIM in zones:
@@ -417,6 +422,7 @@ async def update_item_zone(
     # 因此开始制作和出餐时都记录操作人，评价才能准确推给掌勺的人。
     if update.zone == ZONE_MAKING and old_zone == ZONE_COOK:
         item["made_by"] = current_user.id
+        item["making_at"] = datetime.utcnow().isoformat()  # 超时自动完成的时间基准
     if update.zone == ZONE_DONE:
         item["done_at"] = datetime.utcnow().isoformat()
         item["done_by"] = current_user.id
@@ -588,3 +594,80 @@ async def cancel_order(
         event_type="order_cancelled",
     )
     return _serialize_order(order, _order_username(db, order))
+
+
+def _parse_dt(raw) -> Optional[datetime]:
+    """解析 item 里的时间戳（ISO 字符串或 datetime）"""
+    if isinstance(raw, datetime):
+        return raw.replace(tzinfo=None) if raw.tzinfo else raw
+    if isinstance(raw, str):
+        try:
+            d = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            return d.replace(tzinfo=None) if d.tzinfo else d
+        except ValueError:
+            return None
+    return None
+
+
+def _meal_datetime(order: Order) -> Optional[datetime]:
+    """订单用餐时间 = meal_date + meal_time，缺日期则退回 created_at"""
+    if order.meal_date:
+        time_str = order.meal_time or MEAL_TIMES.get(order.meal_type, "07:00")
+        try:
+            return datetime.strptime(f"{order.meal_date} {time_str}", "%Y-%m-%d %H:%M")
+        except ValueError:
+            pass
+    return order.created_at.replace(tzinfo=None) if order.created_at else None
+
+
+def sweep_expired_items() -> dict:
+    """后台扫描：超时菜品自动流转（静默，不推送通知）
+    - 待认领/待掌勺：超过用餐时间 + 24h -> 已取消
+    - 制作中：超过 making_at + 24h -> 已完成
+    返回 {"cancelled": n, "done": n}
+    """
+    from app.database import SessionLocal
+
+    now = datetime.utcnow()
+    cancelled = 0
+    done = 0
+    db = SessionLocal()
+    try:
+        orders = db.query(Order).filter(Order.cancelled == False).all()
+        for order in orders:
+            items = _normalize_items(order)
+            meal_dt = _meal_datetime(order)
+            changed = False
+            for item in items:
+                zone = item.get("zone")
+                if zone in (ZONE_CLAIM, ZONE_COOK):
+                    if not meal_dt:
+                        continue
+                    if now > meal_dt + timedelta(hours=CANCEL_AFTER_MEAL_HOURS):
+                        item["zone"] = ZONE_CANCELLED
+                        item["cancelled_at"] = now.isoformat()
+                        item["auto_cancelled"] = True
+                        cancelled += 1
+                        changed = True
+                elif zone == ZONE_MAKING:
+                    making_at = _parse_dt(item.get("making_at"))
+                    if not making_at:
+                        continue  # 历史数据无时间戳，跳过避免误判
+                    if now > making_at + timedelta(hours=AUTO_DONE_AFTER_MAKING_HOURS):
+                        item["zone"] = ZONE_DONE
+                        item["done_at"] = now.isoformat()
+                        item["auto_done"] = True
+                        done += 1
+                        changed = True
+            if changed:
+                order.items = items
+                order.status = _derive_status(items)
+                flag_modified(order, "items")
+                db.commit()
+        return {"cancelled": cancelled, "done": done}
+    except Exception as e:
+        db.rollback()
+        print(f"[sweep] 超时扫描失败: {e}", flush=True)
+        return {"cancelled": 0, "done": 0}
+    finally:
+        db.close()

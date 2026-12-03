@@ -1,4 +1,5 @@
 """FastAPI 应用入口"""
+import asyncio
 import os
 from contextlib import asynccontextmanager
 
@@ -11,11 +12,30 @@ from app.websocket import manager
 from app.routers import menus, orders, auth, users, uploads, settings
 
 
+async def _auto_sweep_loop():
+    """后台定时扫描超时菜品：每 60 秒一次，不阻塞主循环"""
+    from app.routers.orders import sweep_expired_items
+    while True:
+        try:
+            await asyncio.to_thread(sweep_expired_items)
+        except Exception as e:
+            print(f"[sweep-loop] {e}", flush=True)
+        await asyncio.sleep(60)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """启动时初始化数据库"""
+    """启动时初始化数据库 + 启动超时扫描后台任务"""
     init_db()
-    yield
+    task = asyncio.create_task(_auto_sweep_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(

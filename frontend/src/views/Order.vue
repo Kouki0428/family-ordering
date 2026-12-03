@@ -319,7 +319,7 @@ const claim = async (entry: any) => {
     if (!toClaimItems.value.length) showClaim.value = false
   } catch (e: any) { ElMessage.error(e.response?.data?.detail || '认领失败') }
 }
-const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : ''
+const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : zone === '已取消' ? 'void' : ''
 const statusClass = (s: string) => s === '已完成' ? 'teal' : s === '已取消' ? 'coral' : ''
 const cancelOrder = async (order: any) => {
   try {
@@ -409,6 +409,7 @@ onUnmounted(() => {
 .zone-tag.warm { color: #6B4A1B; background: rgba(244,236,219,0.94); }
 .zone-tag.teal { color: #1F5B56; background: rgba(222,239,235,0.94); }
 .zone-tag.coral { color: #8B3F3F; background: rgba(247,232,232,0.94); }
+.zone-tag.void { color: #8A9493; background: rgba(232,236,235,0.9); text-decoration: line-through; }
 .cart-line { padding: var(--spacing-12) 0; border-bottom: 1px solid rgba(37,65,74,0.1); }
 .cart-line-top { display: flex; justify-content: space-between; align-items: center; }
 .qty { color: var(--color-focus); }

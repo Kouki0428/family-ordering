@@ -224,7 +224,7 @@ const saveNotify = async () => {
   } catch (e: any) { ElMessage.error(e.response?.data?.detail || '保存失败') }
 }
 const statusClass = (s: string) => s === '已完成' ? 'teal' : s === '已取消' ? 'coral' : ''
-const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : ''
+const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : zone === '已取消' ? 'void' : ''
 const formatDate = (d: string) => d ? new Date(d).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
 const shortDate = (d?: string) => d ? d.slice(5).replace('-', '/') + ' ' : ''
 const openUsername = () => { newUsername.value = user.value.username || ''; usernameDialog.value = true }
@@ -284,6 +284,7 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .zone-tag.warm { color: #6B4A1B; background: rgba(244,236,219,0.94); }
 .zone-tag.teal { color: #1F5B56; background: rgba(222,239,235,0.94); }
 .zone-tag.coral { color: #8B3F3F; background: rgba(247,232,232,0.94); }
+.zone-tag.void { color: #8A9493; background: rgba(232,236,235,0.9); text-decoration: line-through; }
 .notify-page { display: grid; gap: var(--spacing-16); }
 .notify-form { display: grid; gap: var(--spacing-16); margin-top: var(--spacing-16); }
 .notify-row { display: grid; grid-template-columns: 110px 1fr; align-items: start; gap: var(--spacing-12); }
