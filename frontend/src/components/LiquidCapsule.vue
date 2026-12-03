@@ -2,8 +2,8 @@
   <div
     ref="rail"
     class="capsule-rail"
-    :class="[`capsule-${tone}`, { 'capsule-block': block, 'capsule-fit': fit, 'capsule-wrap': wrap, 'capsule-dragging': dragging }]"
-  :style="wrap && columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined"
+    :class="[`capsule-${tone}`, { 'capsule-block': block, 'capsule-fit': fit && !effectiveWrap, 'capsule-wrap': effectiveWrap, 'capsule-dragging': dragging }]"
+  :style="effectiveWrap && effectiveColumns ? { gridTemplateColumns: `repeat(${effectiveColumns}, minmax(0, 1fr))` } : undefined"
     role="tablist"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
@@ -46,7 +46,21 @@ const props = withDefaults(defineProps<{
   fit?: boolean
   wrap?: boolean  // 多选项换行模式：支持滑块跨行
   columns?: number  // wrap 模式下的列数，用于各行平均分配
-}>(), { tone: 'dark', block: false, fit: false, wrap: false, columns: 0 })
+  adaptive?: boolean  // 自适应：按容器宽度自动决定列数并换行（各行平均）
+  minWidth?: number   // adaptive 时每个胶囊最小宽度
+}>(), { tone: 'dark', block: false, fit: false, wrap: false, columns: 0, adaptive: false, minWidth: 88 })
+const railWidth = ref(0)
+// 自适应列数：容器能放几个就放几个，再把选项平均分成多行（避免 5+2）
+const adaptiveColumns = computed(() => {
+  if (!props.adaptive || !props.options.length) return 0
+  const usable = railWidth.value || 600
+  const maxPerRow = Math.max(1, Math.floor(usable / props.minWidth))
+  const n = props.options.length
+  const rows = Math.ceil(n / maxPerRow)
+  return Math.max(1, Math.ceil(n / rows))
+})
+const effectiveWrap = computed(() => props.wrap || props.adaptive)
+const effectiveColumns = computed(() => props.columns || adaptiveColumns.value)
 const emit = defineEmits<{ 'update:modelValue': [value: string | number] }>()
 
 const rail = ref<HTMLElement | null>(null)
@@ -291,11 +305,13 @@ onMounted(() => {
         + `@${rail.value.offsetWidth}`
       : ''
     observer = new ResizeObserver(() => {
+      if (props.adaptive) railWidth.value = rail.value?.clientWidth || 0
       const fresh = geometry()
       if (fresh === lastGeom) return
       lastGeom = fresh
       measure()
     })
+    if (props.adaptive) railWidth.value = rail.value.clientWidth || 0
     lastGeom = geometry()
     observer.observe(rail.value)
     // 观察每个按钮，选项数量/文案变化导致宽度重排时也能及时重算

@@ -23,7 +23,7 @@
       <div class="panel glass glass-lip subnav-panel">
         <LiquidCapsule
           tone="light"
-          fit
+          adaptive
           :options="tabOptions"
           :model-value="activeTab"
           @update:model-value="activeTab = $event as string"
@@ -36,7 +36,7 @@
           <h2 class="panel-title">历史报餐 <span class="hint">{{ orders.length }} 单</span></h2>
           <LiquidCapsule
             tone="light"
-            fit
+            adaptive
             :options="filterOptions"
             :model-value="activeFilter"
             @update:model-value="activeFilter = $event as string"
