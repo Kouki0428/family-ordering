@@ -58,7 +58,7 @@
           <div v-for="order in myOrders" :key="order.id" class="my-order">
             <div class="my-order-head">
               <span class="chip warm">{{ order.meal_type }}</span>
-              <span class="chip">{{ order.meal_time || '07:00' }} 用餐</span>
+              <span class="chip">{{ mealDateLabel(order.meal_date) }} {{ order.meal_time || '07:00' }} 用餐</span>
               <span class="my-order-time">{{ formatDate(order.created_at) }}</span>
               <span class="chip" :class="statusClass(order.status)">{{ order.status }}</span>
               <el-button v-if="order.status !== '已取消' && order.status !== '已完成'" text type="danger" size="small" class="cancel-btn" @click="cancelOrder(order)">取消</el-button>
@@ -136,20 +136,22 @@
             :model-value="selectedMealTime"
             @update:model-value="setTime($event as string)"
           />
-          <el-time-picker
-            v-model="timePicker"
-            format="HH:mm"
-            value-format="HH:mm"
-            placeholder="自定义"
-            size="small"
-            class="time-picker"
-            @change="onTimeChange"
-          />
+          <button class="time-custom" type="button" @click="dateSheetVisible = true">
+            <span class="time-custom-icon">📅</span>
+            <span>{{ dateLabel }}</span>
+          </button>
         </div>
         <el-input v-model="note" placeholder="备注（少辣、不要香菜等）" />
         <el-button type="primary" class="login-submit" :disabled="!cart.length" @click="submitOrder">提交报餐</el-button>
       </div>
     </el-drawer>
+
+    <DateTimeSheet
+      v-model="dateSheetVisible"
+      :date="selectedMealDate"
+      :time="selectedMealTime"
+      @confirm="onDateTimeConfirm"
+    />
 
     <!-- 待我认领抽屉 -->
     <el-drawer v-model="showClaim" title="待我认领的菜" direction="rtl" size="min(420px, 100%)">
@@ -175,6 +177,7 @@ import { menuApi, orderApi, usersApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
+import DateTimeSheet from '../components/DateTimeSheet.vue'
 import { resolveAssetUrl } from '../utils/url'
 
 const router = useRouter()
@@ -190,8 +193,17 @@ const note = ref('')
 const cartVisible = ref(false)
 const showClaim = ref(false)
 const selectedMealType = ref('早餐')
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}` }
+const selectedMealDate = ref(todayStr())
 const selectedMealTime = ref('07:00')
-const timePicker = ref('07:00')
+const dateSheetVisible = ref(false)
+const dateLabel = computed(() => {
+  const t = todayStr()
+  const d = selectedMealDate.value
+  const day = d === t ? '今天' : d === `${new Date(Date.now() + 86400000).getFullYear()}-${pad2(new Date(Date.now() + 86400000).getMonth() + 1)}-${pad2(new Date(Date.now() + 86400000).getDate())}` ? '明天' : d.slice(5).replace('-', '/')
+  return `${day} ${selectedMealTime.value}`
+})
 const quickTimes = ['07:00', '13:00', '18:00', '00:00']
 const menuDialog = ref(false)
 const editingMenu = ref<any>(null)
@@ -238,13 +250,25 @@ const loadMenus = async () => {
 const loadMine = async () => { try { myOrders.value = await orderApi.listMine() } catch { ElMessage.error('加载报餐记录失败') } }
 const loadToClaim = async () => { try { toClaimOrders.value = await orderApi.listToClaim() } catch { ElMessage.error('加载待认领失败') } }
 const mealDefaults: Record<string, string> = { '早餐': '07:00', '午餐': '13:00', '晚餐': '18:00', '夜宵': '00:00' }
-const setTime = (t: string) => { selectedMealTime.value = t; timePicker.value = t }
+const setTime = (t: string) => { selectedMealTime.value = t }
 const selectMeal = (m: string) => {
   selectedMealType.value = m
   setTime(mealDefaults[m] || '07:00')
   loadMenus()
 }
-const onTimeChange = (v: string) => { if (v) selectedMealTime.value = v }
+const mealDateLabel = (d?: string) => {
+  if (!d) return ''
+  const t = todayStr()
+  const tomorrow = new Date(Date.now() + 86400000)
+  const tm = `${tomorrow.getFullYear()}-${pad2(tomorrow.getMonth() + 1)}-${pad2(tomorrow.getDate())}`
+  if (d === t) return '今天'
+  if (d === tm) return '明天'
+  return d.slice(5).replace('-', '/')
+}
+const onDateTimeConfirm = (payload: { date: string; time: string }) => {
+  selectedMealDate.value = payload.date
+  selectedMealTime.value = payload.time
+}
 
 const openAdd = () => { editingMenu.value = null; menuDialog.value = true }
 const openEdit = (menu: any) => { editingMenu.value = menu; menuDialog.value = true }
@@ -264,7 +288,7 @@ const assigneeLabel = (item: any) => {
 const submitOrder = async () => {
   if (!cart.value.length) return
   try {
-    await orderApi.create({ items: cart.value, note: note.value, meal_type: selectedMealType.value, meal_time: selectedMealTime.value })
+    await orderApi.create({ items: cart.value, note: note.value, meal_type: selectedMealType.value, meal_date: selectedMealDate.value, meal_time: selectedMealTime.value })
     ElMessage.success('报餐已提交')
     cart.value = []; note.value = ''; cartVisible.value = false
     loadMine()
@@ -325,7 +349,17 @@ onUnmounted(() => {
 .checkout-time { display: flex; align-items: center; gap: var(--spacing-8); flex-wrap: wrap; padding: var(--spacing-8) var(--spacing-12); border-radius: var(--r-sm); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.08); }
 .filter-capsule { margin-bottom: var(--spacing-16); }
 .time-label { font-size: var(--text-body); color: var(--ink-soft); white-space: nowrap; }
-.time-picker { width: 112px; }
+.time-custom {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 6px 14px;
+  border-radius: var(--radius-buttons-and-navigation);
+  border: 1px solid rgba(85,123,121,0.32);
+  background: rgba(255,255,255,0.66); color: var(--color-ink);
+  font: inherit; font-size: var(--text-label); cursor: pointer;
+  transition: transform 140ms ease, background 140ms ease;
+}
+.time-custom:active { transform: scale(.96); }
+.time-custom-icon { font-size: 14px; line-height: 1; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin-bottom: var(--spacing-16); }
 .panel-head .panel-title { margin-bottom: 0; }
 .dish { cursor: pointer; }

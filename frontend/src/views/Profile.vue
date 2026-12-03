@@ -34,7 +34,7 @@
             <div class="history-head">
               <span class="order-id">#{{ order.id }}</span>
               <span class="chip warm">{{ order.meal_type }}</span>
-              <span class="chip">{{ order.meal_time || '07:00' }} 用餐</span>
+              <span class="chip">{{ shortDate(order.meal_date) }}{{ order.meal_time || '07:00' }} 用餐</span>
               <span class="chip" :class="statusClass(order.status)">{{ order.status }}</span>
               <span class="history-date">{{ formatDate(order.created_at) }}</span>
             </div>
@@ -110,6 +110,7 @@ const loadOrders = async () => {
 const statusClass = (s: string) => s === '已完成' ? 'teal' : s === '已取消' ? 'coral' : ''
 const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : ''
 const formatDate = (d: string) => d ? new Date(d).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+const shortDate = (d?: string) => d ? d.slice(5).replace('-', '/') + ' ' : ''
 const openUsername = () => { newUsername.value = user.value.username || ''; usernameDialog.value = true }
 const saveUsername = async () => {
   const name = newUsername.value.trim()

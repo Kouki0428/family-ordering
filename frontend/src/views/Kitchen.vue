@@ -19,7 +19,7 @@
               </div>
               <div class="dish-meta-line">
                 <span class="chip">{{ entry.order.meal_type }}</span>
-                <span class="chip warm">{{ entry.order.meal_time || '07:00' }} 用餐</span>
+                <span class="chip warm">{{ shortDate(entry.order.meal_date) }}{{ entry.order.meal_time || '07:00' }} 用餐</span>
                 <span class="chip">{{ entry.item.assignee_name || '全体' }}</span>
               </div>
               <div class="dish-from">{{ entry.order.username || '家人' }} 点的 · #{{ entry.order.id }}</div>
@@ -75,6 +75,7 @@ const rateDialog = ref(false)
 const rateTarget = ref<{ order: any; item: any; index: number } | null>(null)
 const rateStars = ref(5)
 const rateComment = ref('')
+const shortDate = (d?: string) => d ? d.slice(5).replace('-', '/') + ' ' : ''
 // 掌勺人优先按实际出餐/开火的人算，其次才是认领人
 const isCook = (entry: any) => [entry.item.done_by, entry.item.made_by, entry.item.claimed_by].includes(user.value.id)
 const canRate = (entry: any) => {

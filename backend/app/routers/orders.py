@@ -38,6 +38,7 @@ class OrderCreate(BaseModel):
     items: List[OrderItem]
     note: str = ""
     meal_type: str = "早餐"
+    meal_date: str = ""
     meal_time: str = ""
 
 
@@ -60,6 +61,7 @@ class OrderOut(BaseModel):
     username: Optional[str] = None
     status: str
     meal_type: str = "早餐"
+    meal_date: str = ""
     meal_time: str = ""
     items: List[dict]
     note: str = ""
@@ -140,6 +142,7 @@ def _serialize_order(order: Order, username: Optional[str] = None) -> dict:
         "username": username,
         "status": CANCELLED if order.cancelled else _derive_status(items),
         "meal_type": order.meal_type or "早餐",
+        "meal_date": order.meal_date or "",
         "meal_time": order.meal_time or MEAL_TIMES.get(order.meal_type, ""),
         "items": items,
         "note": order.note or "",
@@ -169,6 +172,7 @@ def _broadcast_order(order: Order, db: Session, event_type: str = "order_status_
                     "id": order.id,
                     "status": CANCELLED if order.cancelled else _derive_status(_normalize_items(order)),
                     "meal_type": order.meal_type or "早餐",
+                    "meal_date": order.meal_date or "",
                     "meal_time": order.meal_time or MEAL_TIMES.get(order.meal_type, ""),
                     "items": _normalize_items(order),
                     "note": order.note or "",
@@ -274,6 +278,13 @@ async def create_order(
     except ValueError:
         raise HTTPException(status_code=400, detail="用餐时间格式无效，应为 HH:MM")
 
+    # 用餐日期：默认今天；格式必须是 YYYY-MM-DD 且是合法日期
+    meal_date = (order.meal_date or "").strip() or datetime.now().strftime("%Y-%m-%d")
+    try:
+        datetime.strptime(meal_date, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="用餐日期格式无效，应为 YYYY-MM-DD")
+
     items_data = []
     for item in order.items:
         if item.quantity < 1:
@@ -303,6 +314,7 @@ async def create_order(
         user_id=current_user.id,
         status=ZONE_COOK,
         meal_type=order.meal_type,
+        meal_date=meal_date,
         meal_time=meal_time,
         items=items_data,
         note=order.note or "",

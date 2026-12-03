@@ -38,8 +38,8 @@
                   <template #default="{ row }"><el-tag :type="getStatusTagType(row.status)">{{ row.status }}</el-tag></template>
                 </el-table-column>
                 <el-table-column prop="meal_type" label="餐段" width="80" />
-                <el-table-column prop="meal_time" label="用餐时间" width="100">
-                  <template #default="{ row }">{{ row.meal_time || '07:00' }}</template>
+                <el-table-column prop="meal_time" label="用餐时间" width="160">
+                  <template #default="{ row }">{{ shortDate(row.meal_date) }} {{ row.meal_time || '07:00' }}</template>
                 </el-table-column>
                 <el-table-column prop="items" label="菜品" min-width="220">
                   <template #default="{ row }">
@@ -192,6 +192,7 @@ const deleteOrder = async (row: any) => {
 const getStatusTagType = (s: string) => s === '待确认' ? 'warning' : s === '预订' ? 'primary' : s === '已取消' ? 'danger' : 'info'
 const getMealTypeIcon = (m: string) => ({ '早餐':'🌅','午餐':'☀️','晚餐':'🌙','夜宵':'🌃' } as Record<string,string>)[m] || ''
 const formatDate = (d: string) => new Date(d).toLocaleString('zh-CN')
+const shortDate = (d?: string) => d ? d.slice(5).replace('-', '/') : ''
 const updateUserRole = async (id: number, role: 'is_admin', value: boolean) => {
   try { await usersApi.update(id, { [role]: value }); ElMessage.success('权限已更新'); loadUsers() }
   catch (e: any) { ElMessage.error(e.response?.data?.detail || '更新失败'); loadUsers() }

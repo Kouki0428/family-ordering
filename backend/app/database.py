@@ -52,6 +52,9 @@ def _migrate_orders_table():
                     text("UPDATE orders SET meal_time = :t WHERE meal_type = :m AND (meal_time IS NULL OR meal_time = '')"),
                     {"t": time_value, "m": meal},
                 )
+        if "meal_date" not in columns:
+            # 用餐日期：历史订单留空，前端按「今天」展示，不篡改历史数据
+            conn.execute(text("ALTER TABLE orders ADD COLUMN meal_date VARCHAR(10) DEFAULT ''"))
         if "cancelled" not in columns:
             conn.execute(text("ALTER TABLE orders ADD COLUMN cancelled BOOLEAN DEFAULT 0"))
 
