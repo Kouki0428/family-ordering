@@ -64,7 +64,8 @@
   --glass-fill-soft: rgba(255,255,255,0.08);
   --glass-line: rgba(255,255,255,0.46);
   --glass-hi: var(--color-glass-glint);
-  --glass-blur: blur(20px) saturate(150%);
+  /* 真实液态玻璃：SDF 位移折射 + 轻磨砂；Safari 等不支持 url() 时用同文件的 -webkit- 降级 */
+  --glass-blur: url(#lg-refract) blur(4px) saturate(155%);
   --glass-shadow: 0 8px 24px rgba(19,37,41,0.12), inset 0 1px 0 rgba(255,255,255,0.72);
   --glass-shadow-lift: 0 16px 40px rgba(19,37,41,0.18), inset 0 1px 0 rgba(255,255,255,0.78);
   --solid-shadow: 0 4px 18px rgba(19,37,41,0.06), inset 0 1px 0 rgba(255,255,255,0.9);
@@ -115,9 +116,9 @@ body::before {
     radial-gradient(34% 30% at 95% 6%, rgba(37,65,74,0.16), transparent 64%),
     radial-gradient(44% 36% at 82% 98%, rgba(85,123,121,0.18), transparent 66%),
     radial-gradient(30% 26% at 40% 60%, rgba(255,255,255,0.75), transparent 70%),
-    repeating-linear-gradient(0deg, transparent 0 59px, rgba(37,65,74,0.08) 59px 60px),
-    repeating-linear-gradient(90deg, transparent 0 59px, rgba(37,65,74,0.08) 59px 60px),
-    repeating-linear-gradient(135deg, transparent 0 118px, rgba(85,123,121,0.05) 118px 120px);
+    repeating-linear-gradient(0deg, transparent 0 59px, rgba(37,65,74,0.13) 59px 60px),
+    repeating-linear-gradient(90deg, transparent 0 59px, rgba(37,65,74,0.13) 59px 60px),
+    repeating-linear-gradient(135deg, transparent 0 118px, rgba(85,123,121,0.08) 118px 120px);
 }
 
 .glass-page {
@@ -141,12 +142,12 @@ body::before {
 .zone-head,
 .table-wrap,
 .login-card {
-  background: rgba(252, 252, 250, 0.62);
+  background: rgba(252, 252, 250, 0.42);
   border: 1px solid var(--glass-line);
   border-radius: var(--radius-cards);
   box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
   position: relative;
   isolation: isolate;
 }
@@ -209,7 +210,7 @@ body::before {
   border: 1px solid var(--glass-line);
   box-shadow: var(--glass-shadow);
   backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
   isolation: isolate;
 }
 /* 曲面边缘折射带：中心平坦，仅在 8–24px 边带做可见位移 */
@@ -226,7 +227,6 @@ body::before {
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-  filter: url(#liquid-refract);
   opacity: 0.9;
 }
 /* 一像素定向高光 */
@@ -296,21 +296,21 @@ body::before {
 
 /* 外壳：通透着色玻璃——渐变模拟厚度，单层背景避免叠出实心色带 */
 .capsule-rail.capsule-dark {
-  background: linear-gradient(160deg, rgb(37 65 74 / 58%), rgb(20 38 46 / 68%));
+  background: linear-gradient(160deg, rgb(37 65 74 / 50%), rgb(20 38 46 / 60%));
   border: 1px solid rgb(255 255 255 / 30%);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 52%),
     inset 0 -1px 0 rgb(255 255 255 / 14%),
     0 12px 32px -12px rgb(8 24 38 / 38%);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: url(#lg-refract-soft) blur(5px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
 }
 .capsule-rail.capsule-light {
   background: rgba(228, 239, 235, 0.5);
   border: 1px solid rgba(255,255,255,0.7);
   box-shadow: inset 0 1px 3px rgba(19,37,41,0.06);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: url(#lg-refract-soft) blur(5px) saturate(145%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
 }
 
 /* 共用选中胶囊：位置/宽度/伸展由 rAF 弹簧逐帧写入 transform，不加 CSS 过渡 */
@@ -324,14 +324,16 @@ body::before {
   pointer-events: none;
   transform-origin: center center;
   will-change: transform, width;
+  backdrop-filter: url(#lg-refract-thumb) blur(2px);
+  -webkit-backdrop-filter: blur(2px);
 }
 .capsule-dark .capsule-thumb {
   background: var(--liquid-selection);
   box-shadow: inset 0 1px 0 var(--liquid-glint);
 }
 .capsule-light .capsule-thumb {
-  background: rgba(37, 65, 74, 0.12);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.92);
+  background: rgba(37, 65, 74, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.92), 0 2px 8px rgba(19,37,41,0.10);
 }
 
 .capsule-item {

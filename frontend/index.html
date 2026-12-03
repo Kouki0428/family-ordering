@@ -6,26 +6,7 @@
   <title>家庭点餐系统</title>
 </head>
 <body>
-  <!-- 液态玻璃折射滤镜：曲面边缘位移，中心平坦；不支持时 CSS 自动降级为磨砂表面 -->
-  <svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none">
-    <defs>
-      <filter id="liquid-refract" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
-        <!-- 低频位移场：模拟曲面法线，中心平坦、边缘弯折 -->
-        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.013" numOctaves="2" seed="12" result="noise" />
-        <feColorMatrix in="noise" type="matrix"
-          values="0.7 0 0 0 0.15  0 0.7 0 0 0.15  0 0 0 0 0  0 0 0 0 1" result="dispMap" />
-        <feDisplacementMap in="SourceGraphic" in2="dispMap" scale="9" xChannelSelector="R" yChannelSelector="G" result="bent" />
-        <!-- 极轻色散：把红蓝通道各偏移 1px -->
-        <feOffset in="bent" dx="1" dy="0" result="shiftR" />
-        <feOffset in="bent" dx="-1" dy="0" result="shiftB" />
-        <feMerge>
-          <feMergeNode in="shiftR" />
-          <feMergeNode in="shiftB" />
-          <feMergeNode in="bent" />
-        </feMerge>
-      </filter>
-    </defs>
-  </svg>
+  <!-- 折射滤镜由 useLiquidGlass.ts 在启动时生成（SDF 位移贴图），此处无需静态 defs -->
   <div id="app"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
