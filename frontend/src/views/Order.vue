@@ -54,10 +54,10 @@
 
       <!-- 我的报餐 -->
       <div class="panel glass glass-lip">
-        <h2 class="panel-title">我的报餐 <span class="hint">{{ myOrders.length }} 单</span></h2>
-        <div v-if="!myOrders.length" class="empty">还没有报过餐</div>
+        <h2 class="panel-title">我的报餐 <span class="hint">最近 24 小时 · {{ recentOrders.length }} 单</span></h2>
+        <div v-if="!recentOrders.length" class="empty">最近 24 小时还没有报过餐</div>
         <div v-else class="my-order-list">
-          <div v-for="order in myOrders" :key="order.id" class="my-order">
+          <div v-for="order in recentOrders" :key="order.id" class="my-order">
             <div class="my-order-head">
               <span class="chip warm">{{ order.meal_type }}</span>
               <span class="chip">{{ mealDateLabel(order.meal_date) }} {{ order.meal_time || '07:00' }} 用餐</span>
@@ -156,6 +156,8 @@
       @confirm="onDateTimeConfirm"
     />
 
+    <GlassConfirm ref="confirmRef" />
+
     <!-- 待我认领抽屉 -->
     <el-drawer v-model="showClaim" title="待我认领的菜" direction="rtl" size="min(420px, 100%)">
       <div v-if="!toClaimItems.length" class="empty">没有待认领的菜</div>
@@ -175,21 +177,32 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { menuApi, orderApi, usersApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 import DateTimeSheet from '../components/DateTimeSheet.vue'
+import GlassConfirm from '../components/GlassConfirm.vue'
 import { resolveAssetUrl } from '../utils/url'
 
 const router = useRouter()
+const confirmRef = ref<InstanceType<typeof GlassConfirm> | null>(null)
 const { onMessage } = useWebSocket()
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 
 const menus = ref<any[]>([])
 const members = ref<any[]>([])
 const myOrders = ref<any[]>([])
+// 只显示最近 24 小时的报餐
+const recentOrders = computed(() => {
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000
+  return myOrders.value.filter(o => {
+    if (!o.created_at) return false
+    const t = new Date(o.created_at).getTime()
+    return !isNaN(t) && t >= cutoff
+  })
+})
 const toClaimOrders = ref<any[]>([])
 const cart = ref<any[]>([])
 const note = ref('')
@@ -310,11 +323,13 @@ const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '�
 const statusClass = (s: string) => s === '已完成' ? 'teal' : s === '已取消' ? 'coral' : ''
 const cancelOrder = async (order: any) => {
   try {
-    await ElMessageBox.confirm(
-      `确定取消 #${order.id} 这笔报餐吗？取消后家人将无法继续接单。`,
-      '取消报餐',
-      { type: 'warning', confirmButtonText: '确定取消', cancelButtonText: '再想想' },
-    )
+    const ok = await confirmRef.value?.open({
+      title: '取消报餐',
+      message: `确定取消 #${order.id} 这笔报餐吗？取消后家人将无法继续接单。`,
+      confirmText: '确定取消',
+      cancelText: '再想想',
+    })
+    if (!ok) return
   } catch { return }
   try {
     await orderApi.cancel(order.id)

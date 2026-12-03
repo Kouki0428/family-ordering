@@ -30,13 +30,17 @@
       <el-button type="primary" @click="save">保存</el-button>
     </template>
   </el-dialog>
+  <GlassConfirm ref="confirmRef" />
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { menuApi } from '../api'
 import ImageUpload from './ImageUpload.vue'
+import GlassConfirm from './GlassConfirm.vue'
+
+const confirmRef = ref<InstanceType<typeof GlassConfirm> | null>(null)
 
 const props = defineProps<{ modelValue: boolean; initialMeal?: string; editMenu?: any }>()
 const emit = defineEmits<{
@@ -93,9 +97,13 @@ const save = async () => {
 }
 
 const remove = async () => {
-  await ElMessageBox.confirm('确定删除这道菜？', '提示', {
-    confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning',
+  const ok = await confirmRef.value?.open({
+    title: '删除菜品',
+    message: '确定删除这道菜？删除后无法恢复。',
+    confirmText: '确定删除',
+    cancelText: '取消',
   })
+  if (!ok) return
   try {
     await menuApi.delete(props.editMenu.id)
     ElMessage.success('已删除')
