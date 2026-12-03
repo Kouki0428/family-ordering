@@ -37,7 +37,7 @@
         />
         <div class="menu-grid">
           <div v-for="menu in filteredMenus" :key="menu.id" class="dish" @click="openEdit(menu)">
-            <div class="dish-media"><img :src="menu.image_url || defaultImage" :alt="menu.name" /></div>
+            <div class="dish-media"><img :src="resolveAssetUrl(menu.image_url) || defaultImage" :alt="menu.name" /></div>
             <div class="dish-body">
               <h3 class="dish-name">{{ menu.name }}</h3>
               <p class="dish-meta">{{ menu.category }} · {{ menu.description || '家的味道' }}</p>
@@ -162,6 +162,7 @@ import { menuApi, orderApi, usersApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
+import { resolveAssetUrl } from '../utils/url'
 
 const router = useRouter()
 const { onMessage } = useWebSocket()

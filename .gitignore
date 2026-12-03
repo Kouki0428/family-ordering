@@ -60,3 +60,17 @@ data/
 
 # Temp build cache
 frontend/.tmp-build/
+.tmp-tools/
+.workbuddy/
+
+# Android local build
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+*.apk
+*.aab
+*.jks
+*.keystore
+android/captures/

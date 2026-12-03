@@ -1,13 +1,15 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, createWebHashHistory } from 'vue-router'
 import Order from '../views/Order.vue'
 import Admin from '../views/Admin.vue'
 import Kitchen from '../views/Kitchen.vue'
 import Login from '../views/Login.vue'
 import Profile from '../views/Profile.vue'
 import { authApi } from '../api'
+import { syncNativeUser } from '../utils/native'
 
 const router = createRouter({
-  history: createWebHistory(),
+  // APK 内从 file:// 打开，history 模式刷新会丢路由，改用 hash
+  history: (window as any).__APP_NATIVE__ ? createWebHashHistory() : createWebHistory(),
   routes: [
     { path: '/', redirect: '/login' },
     { path: '/login', component: Login, name: 'login' },
@@ -55,6 +57,7 @@ router.beforeEach(async (to, _from, next) => {
   await bootstrap()
   const token = localStorage.getItem('token')
   const user = currentUser()
+  syncNativeUser(user)
 
   if (to.path === '/') {
     next(token ? (user.is_admin ? '/admin' : '/order') : '/login')

@@ -1,0 +1,78 @@
+package com.family.ordering;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import android.widget.EditText;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
+
+public final class JsBridge {
+    private final Activity activity;
+    private final WebView webView;
+
+    public JsBridge(Activity activity, WebView webView) {
+        this.activity = activity;
+        this.webView = webView;
+    }
+
+    @JavascriptInterface
+    public void setUser(int id, String username) {
+        AppConfig.setUserId(activity, id);
+    }
+
+    @JavascriptInterface
+    public String getServerHost() {
+        return AppConfig.getHost(activity);
+    }
+
+    @JavascriptInterface
+    public void openSettings() {
+        activity.runOnUiThread(() -> {
+            EditText input = new EditText(activity);
+            input.setText(AppConfig.getHost(activity));
+            new AlertDialog.Builder(activity)
+                    .setTitle("服务器地址")
+                    .setMessage("填 NAS 的 IP，端口固定 8889/8888")
+                    .setView(input)
+                    .setPositiveButton("保存", (d, w) -> {
+                        AppConfig.setHost(activity, input.getText().toString());
+                        try {
+                            AppConfig.writeRuntimeConfig(activity, UpdateManager.currentDir(activity));
+                        } catch (Exception ignored) {
+                        }
+                        Toast.makeText(activity, "已保存，正在重新加载", Toast.LENGTH_SHORT).show();
+                        webView.reload();
+                    })
+                    .setNegativeButton("取消", null)
+                    .show();
+        });
+    }
+
+    @JavascriptInterface
+    public void requestIgnoreBatteryOptimizations() {
+        activity.runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PowerManager pm = (PowerManager) activity.getSystemService(Activity.POWER_SERVICE);
+                String pkg = activity.getPackageName();
+                if (pm != null && !pm.isIgnoringBatteryOptimizations(pkg)) {
+                    try {
+                        Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                        intent.setData(Uri.parse("package:" + pkg));
+                        activity.startActivity(intent);
+                    } catch (Exception e) {
+                        Toast.makeText(activity, "请在系统设置里关闭本应用的电池优化", Toast.LENGTH_LONG).show();
+                    }
+                } else {
+                    Toast.makeText(activity, "已加入电池优化白名单", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+}

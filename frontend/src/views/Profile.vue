@@ -10,6 +10,7 @@
             <span class="chip" :class="isAdmin ? 'warm' : ''">{{ isAdmin ? '管理员' : '家庭成员' }}</span>
           </div>
           <div class="profile-actions">
+            <el-button v-if="isNativeApp" size="small" @click="openNativeSettings">服务器设置</el-button>
             <el-button size="small" @click="openUsername">改用户名</el-button>
             <el-button size="small" @click="openPassword">改密码</el-button>
             <el-button type="danger" text size="small" @click="logout">退出登录</el-button>
@@ -79,6 +80,7 @@ import { ElMessage } from 'element-plus'
 import { authApi, orderApi } from '../api'
 import { useWebSocket } from '../composables/useWebSocket'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
+import { isNativeApp, openNativeSettings } from '../utils/native'
 
 const router = useRouter()
 const { onMessage } = useWebSocket()

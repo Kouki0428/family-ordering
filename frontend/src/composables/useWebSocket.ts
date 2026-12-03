@@ -20,8 +20,9 @@ export function initWebSocket() {
     return
   }
 
+  const nativeWs = (window as any).__APP_WS_URL__ as string | undefined
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  ws = new WebSocket(`${protocol}//${window.location.host}/ws`)
+  ws = new WebSocket(nativeWs || `${protocol}//${window.location.host}/ws`)
 
   ws.onopen = () => {
     wsConnected.value = true

@@ -3,6 +3,8 @@ import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   plugins: [vue()],
+  // APK 内 WebView 从本地目录加载，资源必须走相对路径
+  base: './',
   server: {
     host: '0.0.0.0',
     port: 8888,

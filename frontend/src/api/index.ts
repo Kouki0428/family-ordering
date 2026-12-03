@@ -1,7 +1,9 @@
 import axios from 'axios'
 
+// Android APK 内由原生层注入；浏览器继续走同源 /api 代理
+const nativeBase = (window as any).__APP_API_BASE__ as string | undefined
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '',
+  baseURL: nativeBase || import.meta.env.VITE_API_BASE_URL || '',
   timeout: 10000,
 })
 

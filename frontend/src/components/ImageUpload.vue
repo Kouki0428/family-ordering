@@ -2,7 +2,7 @@
   <div class="image-upload">
     <div class="upload-row">
       <div class="preview" :class="{ placeholder: !modelValue }">
-        <img v-if="modelValue" :src="modelValue" alt="菜品图片预览" />
+        <img v-if="modelValue" :src="resolveAssetUrl(modelValue)" alt="菜品图片预览" />
         <span v-else>暂无图片</span>
       </div>
       <div class="upload-actions">
@@ -35,6 +35,7 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { uploadApi } from '../api'
+import { resolveAssetUrl } from '../utils/url'
 
 defineProps<{ modelValue: string }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
