@@ -16,6 +16,7 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 MEAL_TYPES = ("早餐", "午餐", "晚餐", "夜宵")
 MEAL_TIMES = {"早餐": "07:00", "午餐": "13:00", "晚餐": "18:00", "夜宵": "00:00"}
+CANCELLED = "已取消"
 ZONE_CLAIM = "待认领"
 ZONE_COOK = "待掌勺"
 ZONE_MAKING = "制作中"
@@ -104,7 +105,7 @@ def _serialize_order(order: Order, username: Optional[str] = None) -> dict:
         "id": order.id,
         "user_id": order.user_id,
         "username": username,
-        "status": _derive_status(items),
+        "status": CANCELLED if order.cancelled else _derive_status(items),
         "meal_type": order.meal_type or "早餐",
         "meal_time": order.meal_time or MEAL_TIMES.get(order.meal_type, ""),
         "items": items,
@@ -133,7 +134,7 @@ def _broadcast_order(order: Order, db: Session, event_type: str = "order_status_
             "data": {
                 "order": {
                     "id": order.id,
-                    "status": _derive_status(_normalize_items(order)),
+                    "status": CANCELLED if order.cancelled else _derive_status(_normalize_items(order)),
                     "meal_type": order.meal_type or "早餐",
                     "meal_time": order.meal_time or MEAL_TIMES.get(order.meal_type, ""),
                     "items": _normalize_items(order),
@@ -157,6 +158,8 @@ def list_active_orders(db: Session = Depends(get_db)):
     orders = db.query(Order).order_by(Order.created_at.asc()).all()
     result = []
     for order in orders:
+        if order.cancelled:
+            continue
         items = _normalize_items(order)
         if any(i.get("zone") in ACTIVE_ZONES for i in items):
             result.append(_serialize_order(order, _order_username(db, order)))
@@ -194,6 +197,8 @@ def list_to_claim(
     orders = db.query(Order).order_by(Order.created_at.asc()).all()
     result = []
     for order in orders:
+        if order.cancelled:
+            continue
         items = _normalize_items(order)
         if any(
             i.get("zone") == ZONE_CLAIM and i.get("assignee_id") == current_user.id
@@ -298,6 +303,8 @@ async def update_item_zone(
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
+    if order.cancelled:
+        raise HTTPException(status_code=400, detail="订单已取消，不能继续操作")
     items = _normalize_items(order)
     if item_index < 0 or item_index >= len(items):
         raise HTTPException(status_code=404, detail="菜品不存在")
@@ -340,6 +347,8 @@ async def update_order_status(
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
+    if order.cancelled:
+        raise HTTPException(status_code=400, detail="订单已取消，不能继续操作")
     items = _normalize_items(order)
     for item in items:
         if item.get("zone") != ZONE_DONE:
@@ -351,4 +360,25 @@ async def update_order_status(
     db.refresh(order)
 
     await _broadcast_order(order, db)
+    return _serialize_order(order, _order_username(db, order))
+
+
+@router.post("/{order_id}/cancel", response_model=OrderOut)
+async def cancel_order(
+    order_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """取消订单（所有登录用户均可）。已取消订单不再进入后厨/待认领列表。"""
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    if order.cancelled:
+        raise HTTPException(status_code=400, detail="订单已取消")
+
+    order.cancelled = True
+    db.commit()
+    db.refresh(order)
+
+    await _broadcast_order(order, db, "order_cancelled")
     return _serialize_order(order, _order_username(db, order))

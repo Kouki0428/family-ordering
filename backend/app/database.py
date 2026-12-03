@@ -52,6 +52,8 @@ def _migrate_orders_table():
                     text("UPDATE orders SET meal_time = :t WHERE meal_type = :m AND (meal_time IS NULL OR meal_time = '')"),
                     {"t": time_value, "m": meal},
                 )
+        if "cancelled" not in columns:
+            conn.execute(text("ALTER TABLE orders ADD COLUMN cancelled BOOLEAN DEFAULT 0"))
 
 
 def _migrate_order_items():

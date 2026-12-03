@@ -84,6 +84,7 @@ export const orderApi = {
     api.put(`/api/orders/${orderId}/items/${itemIndex}`, { zone }).then(r => r.data),
   updateStatus: (id: number, status: string) =>
     api.put(`/api/orders/${id}/status`, { status }).then(r => r.data),
+  cancel: (id: number) => api.post(`/api/orders/${id}/cancel`).then(r => r.data),
 }
 
 // 用户管理相关

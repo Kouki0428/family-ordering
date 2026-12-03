@@ -72,11 +72,12 @@
                 <el-table-column prop="created_at" label="下单时间" width="170">
                   <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
                 </el-table-column>
-                <el-table-column label="操作" width="240">
+                <el-table-column label="操作" width="290">
                   <template #default="{ row }">
                     <el-button v-if="row.status === '待确认'" type="primary" size="small" @click="updateOrderStatus(row.id, '预订')">确认</el-button>
                     <el-button v-if="row.status === '预订'" type="warning" size="small" @click="updateOrderStatus(row.id, '待确认')">退回</el-button>
-                    <el-button v-if="row.status !== '已完成'" type="success" size="small" @click="updateOrderStatus(row.id, '已完成')">完成</el-button>
+                    <el-button v-if="row.status !== '已完成' && row.status !== '已取消'" type="success" size="small" @click="updateOrderStatus(row.id, '已完成')">完成</el-button>
+                    <el-button v-if="row.status !== '已取消'" type="danger" size="small" @click="cancelOrder(row.id)">取消</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -185,7 +186,16 @@ const deleteMenu = async (id: number) => {
 const updateOrderStatus = async (id: number, status: string) => {
   try { await orderApi.updateStatus(id, status); ElMessage.success('状态已更新'); loadOrders() } catch { ElMessage.error('更新失败') }
 }
-const getStatusTagType = (s: string) => s === '待确认' ? 'warning' : s === '预订' ? 'primary' : 'info'
+const cancelOrder = async (id: number) => {
+  try {
+    await ElMessageBox.confirm(`确定取消 #${id} 这笔报餐吗？取消后家人将无法继续接单。`, '取消报餐', {
+      type: 'warning', confirmButtonText: '确定取消', cancelButtonText: '再想想',
+    })
+  } catch { return }
+  try { await orderApi.cancel(id); ElMessage.success('已取消'); loadOrders() }
+  catch (e: any) { ElMessage.error(e.response?.data?.detail || '取消失败') }
+}
+const getStatusTagType = (s: string) => s === '待确认' ? 'warning' : s === '预订' ? 'primary' : s === '已取消' ? 'danger' : 'info'
 const getMealTypeIcon = (m: string) => ({ '早餐':'🌅','午餐':'☀️','晚餐':'🌙','夜宵':'🌃' } as Record<string,string>)[m] || ''
 const formatDate = (d: string) => new Date(d).toLocaleString('zh-CN')
 const updateUserRole = async (id: number, role: 'is_admin', value: boolean) => {
@@ -203,7 +213,7 @@ let removeCallback: (() => void) | null = null
 onMounted(() => {
   loadMenus(); loadOrders(); loadUsers()
   removeCallback = onMessage((data) => {
-    if (data.type === 'order_created' || data.type === 'order_status_changed') {
+    if (data.type === 'order_created' || data.type === 'order_status_changed' || data.type === 'order_cancelled') {
       loadOrders()
       if (data.type === 'order_created') showNotification('新订单', `订单 #${data.data?.order?.id} 已提交`, 'warning')
       else if (data.type === 'order_status_changed') showNotification('订单更新', `订单 #${data.data?.order?.id} 状态已更新为 ${data.data?.order?.status}`, 'success')

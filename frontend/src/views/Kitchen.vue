@@ -105,7 +105,7 @@ let refreshTimer: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
   loadOrders()
   removeCallback = onMessage((data) => {
-    if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed') {
+    if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled') {
       loadOrders()
       if (data.type === 'order_created') showNotification('新报餐', `订单 #${data.data?.order?.id} 已提交`, 'warning')
     }

@@ -40,6 +40,7 @@ class Order(Base):
     status = Column(String(20), nullable=False, default="待确认")  # 待确认/预订/已完成
     meal_type = Column(String(20), nullable=False, default="早餐")  # 餐段
     meal_time = Column(String(10), default="")  # 用餐时间，如 "07:00"
+    cancelled = Column(Boolean, nullable=False, default=False)  # 是否已取消
     items = Column(JSON, nullable=False)  # 点餐项列表 [{menu_id, name, quantity}]
     note = Column(Text, default="")  # 备注
     created_at = Column(DateTime, default=datetime.utcnow)

@@ -70,7 +70,8 @@
               <span class="chip warm">{{ order.meal_type }}</span>
               <span class="chip">{{ order.meal_time || '07:00' }} 用餐</span>
               <span class="my-order-time">{{ formatDate(order.created_at) }}</span>
-              <span class="chip" :class="order.status === '已完成' ? 'teal' : ''">{{ order.status }}</span>
+              <span class="chip" :class="statusClass(order.status)">{{ order.status }}</span>
+              <el-button v-if="order.status !== '已取消'" text type="danger" size="small" class="cancel-btn" @click="cancelOrder(order)">取消</el-button>
             </div>
             <div v-for="(item, i) in order.items" :key="i" class="my-order-item">
               <span>{{ item.name }} × {{ item.quantity }}</span>
@@ -154,7 +155,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { menuApi, orderApi, usersApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
@@ -246,6 +247,21 @@ const claim = async (entry: any) => {
   } catch (e: any) { ElMessage.error(e.response?.data?.detail || '认领失败') }
 }
 const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : ''
+const statusClass = (s: string) => s === '已完成' ? 'teal' : s === '已取消' ? 'coral' : ''
+const cancelOrder = async (order: any) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定取消 #${order.id} 这笔报餐吗？取消后家人将无法继续接单。`,
+      '取消报餐',
+      { type: 'warning', confirmButtonText: '确定取消', cancelButtonText: '再想想' },
+    )
+  } catch { return }
+  try {
+    await orderApi.cancel(order.id)
+    ElMessage.success('已取消')
+    loadMine(); loadToClaim()
+  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '取消失败') }
+}
 const formatDate = (d: string) => new Date(d).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); router.replace('/login') }
 
@@ -255,9 +271,10 @@ onMounted(async () => {
   loadMenus(); loadMine(); loadToClaim()
   try { members.value = await usersApi.listSimple() } catch { /* 忽略 */ }
   removeCallback = onMessage((data) => {
-    if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed') {
+    if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled') {
       loadMine(); loadToClaim()
       if (data.type === 'order_created') showNotification('新报餐', `订单 #${data.data?.order?.id} 已提交`, 'warning')
+      else if (data.type === 'order_cancelled') showNotification('订单取消', `订单 #${data.data?.order?.id} 已取消`, 'warning')
     }
   })
   refreshTimer = setInterval(() => { loadMine(); loadToClaim() }, 30000)
@@ -293,6 +310,7 @@ onUnmounted(() => {
 .my-order { padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,0.42); border: 1px solid rgba(255,255,255,0.7); }
 .my-order-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .my-order-time { font-size: 12px; color: var(--ink-faint); }
+.cancel-btn { margin-left: auto; padding: 3px 6px; }
 .my-order-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
 .my-order-item .assignee { margin-left: auto; font-size: 12px; color: var(--ink-faint); }
 .zone-tag { padding: 3px 9px; border-radius: 999px; font-size: 11px; background: rgba(255,255,255,0.7); }
