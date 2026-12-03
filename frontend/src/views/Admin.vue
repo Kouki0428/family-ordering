@@ -148,7 +148,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { menuApi, orderApi, authApi, usersApi, settingsApi, offlineSnapshot, offlineSave } from '../api'
+import { menuApi, orderApi, authApi, usersApi, settingsApi, offlineSnapshot, offlineSave, reportError } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
@@ -169,14 +169,14 @@ const saveMail = async () => {
     await settingsApi.saveMail(mailCfg.value)
     ElMessage.success('发件邮箱设置已保存')
     loadMail()
-  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '保存失败') }
+  } catch (e: any) { reportError(e, '保存失败') }
 }
 const sendTestMail = async () => {
   try {
     await settingsApi.saveMail(mailCfg.value)
     const r = await settingsApi.testMail()
     ElMessage[r.ok ? 'success' : 'warning'](r.message)
-  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '测试失败') }
+  } catch (e: any) { reportError(e, '测试失败') }
 }
 const menuDialogVisible = ref(false)
 const editingMenu = ref<any>(null)
@@ -241,10 +241,10 @@ const openMenuDialog = (menu?: any) => {
 }
 const deleteMenu = async (id: number) => {
   await ElMessageBox.confirm('确定删除？', '提示', { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' })
-  try { await menuApi.delete(id); ElMessage.success('已删除'); loadMenus() } catch { ElMessage.error('删除失败') }
+  try { await menuApi.delete(id); ElMessage.success('已删除'); loadMenus() } catch (e: any) { reportError(e, '删除失败') }
 }
 const updateOrderStatus = async (id: number, status: string) => {
-  try { await orderApi.updateStatus(id, status); ElMessage.success('状态已更新'); loadOrders() } catch { ElMessage.error('更新失败') }
+  try { await orderApi.updateStatus(id, status); ElMessage.success('状态已更新'); loadOrders() } catch (e: any) { reportError(e, '更新失败') }
 }
 const cancelOrder = async (id: number) => {
   try {
@@ -253,7 +253,7 @@ const cancelOrder = async (id: number) => {
     })
   } catch { return }
   try { await orderApi.cancel(id); ElMessage.success('已取消'); loadOrders() }
-  catch (e: any) { ElMessage.error(e.response?.data?.detail || '取消失败') }
+  catch (e: any) { reportError(e, '取消失败') }
 }
 const deleteOrder = async (row: any) => {
   try {
@@ -268,7 +268,7 @@ const deleteOrder = async (row: any) => {
     ElMessage.success('订单已删除')
     loadOrders()
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.detail || '删除失败')
+    reportError(e, '删除失败')
   }
 }
 const getStatusTagType = (s: string) => s === '待确认' ? 'warning' : s === '预订' ? 'primary' : s === '已取消' ? 'danger' : 'info'
@@ -277,12 +277,12 @@ const formatDate = (d: string) => new Date(d).toLocaleString('zh-CN')
 const shortDate = (d?: string) => d ? d.slice(5).replace('-', '/') : ''
 const updateUserRole = async (id: number, role: 'is_admin', value: boolean) => {
   try { await usersApi.update(id, { [role]: value }); ElMessage.success('权限已更新'); loadUsers() }
-  catch (e: any) { ElMessage.error(e.response?.data?.detail || '更新失败'); loadUsers() }
+  catch (e: any) { reportError(e, '更新失败'); loadUsers() }
 }
 const deleteUser = async (id: number) => {
   await ElMessageBox.confirm('确定删除该用户？', '提示', { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' })
   try { await usersApi.delete(id); ElMessage.success('已删除'); loadUsers() }
-  catch (e: any) { ElMessage.error(e.response?.data?.detail || '删除失败') }
+  catch (e: any) { reportError(e, '删除失败') }
 }
 
 let removeCallback: (() => void) | null = null

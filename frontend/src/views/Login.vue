@@ -38,7 +38,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { authApi } from '../api'
+import { authApi, reportError } from '../api'
 
 const router = useRouter()
 const activeTab = ref('login')
@@ -65,7 +65,7 @@ const handleLogin = async () => {
     ElMessage.success('欢迎回来')
     router.replace(user.is_admin ? '/admin' : '/order')
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.detail || '登录失败')
+    reportError(e, '登录失败')
   } finally {
     loading.value = false
   }
@@ -90,7 +90,7 @@ const handleRegister = async () => {
     localStorage.setItem('user', JSON.stringify(user))
     router.replace(user.is_admin ? '/admin' : '/order')
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.detail || '注册失败')
+    reportError(e, '注册失败')
   } finally {
     loading.value = false
   }

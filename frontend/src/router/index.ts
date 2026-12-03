@@ -29,14 +29,15 @@ function currentUser(): any {
   }
 }
 
-// 启动时静默校验一次 token 并续期，避免每次打开都要重新登录
+// 启动时静默校验一次 token 并续期，避免每次打开都要重新登录。
+// 关键：绝不能 await 网络请求，否则无网冷启动时 authApi.me() 要等 10s 超时，
+// 路由守卫一直挂起 → 首屏白屏；切到别的页再回来时校验已完成才显示。
+// 这里改为后台校验，守卫立即放行，页面先用本地登录态 + 离线缓存渲染。
 let bootstrapped = false
-let bootstrapPromise: Promise<void> | null = null
-function bootstrap(): Promise<void> {
-  if (bootstrapped) return Promise.resolve()
-  if (bootstrapPromise) return bootstrapPromise
+function bootstrap(): void {
+  if (bootstrapped) return
   bootstrapped = true
-  bootstrapPromise = (async () => {
+  void (async () => {
     const token = localStorage.getItem('token')
     if (!token) return
     try {
@@ -52,11 +53,10 @@ function bootstrap(): Promise<void> {
       }
     }
   })()
-  return bootstrapPromise
 }
 
-router.beforeEach(async (to, _from, next) => {
-  await bootstrap()
+router.beforeEach((to, _from, next) => {
+  bootstrap()
   const token = localStorage.getItem('token')
   const user = currentUser()
   syncNativeUser(user)

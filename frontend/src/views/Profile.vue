@@ -204,7 +204,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { authApi, orderApi, settingsApi, offlineSnapshot, offlineSave } from '../api'
+import { authApi, orderApi, settingsApi, offlineSnapshot, offlineSave, reportError } from '../api'
 import { useWebSocket } from '../composables/useWebSocket'
 import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 import { setSystemNotifyPref } from '../composables/useNotifications'
@@ -376,7 +376,7 @@ const saveNotify = async () => {
     const bridge = (window as any).AndroidApp
     if (bridge?.setNotifyPrefs) bridge.setNotifyPrefs(JSON.stringify(payload))
     ElMessage.success('通知设置已保存')
-  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '保存失败') }
+  } catch (e: any) { reportError(e, '保存失败') }
 }
 const statusClass = (s: string) => s === '已完成' ? 'teal' : s === '已取消' ? 'coral' : ''
 const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : zone === '已取消' ? 'void' : ''
@@ -392,7 +392,7 @@ const saveUsername = async () => {
     localStorage.setItem('user', JSON.stringify(user.value))
     usernameDialog.value = false
     ElMessage.success('用户名已更新')
-  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '修改失败') }
+  } catch (e: any) { reportError(e, '修改失败') }
 }
 const openPassword = () => { oldPassword.value = ''; newPassword.value = ''; confirmPassword.value = ''; passwordDialog.value = true }
 const savePassword = async () => {
@@ -403,7 +403,7 @@ const savePassword = async () => {
     passwordDialog.value = false
     oldPassword.value = ''; newPassword.value = ''; confirmPassword.value = ''
     ElMessage.success('密码已修改')
-  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '修改失败') }
+  } catch (e: any) { reportError(e, '修改失败') }
 }
 const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); router.replace('/login') }
 

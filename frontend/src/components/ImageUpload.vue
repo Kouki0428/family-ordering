@@ -34,7 +34,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { uploadApi } from '../api'
+import { uploadApi, reportError } from '../api'
 import { resolveAssetUrl } from '../utils/url'
 
 defineProps<{ modelValue: string }>()
@@ -63,7 +63,7 @@ const uploadRequest = async (options: any) => {
     emit('update:modelValue', res.url)
     ElMessage.success('图片已上传')
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.detail || '上传失败')
+    reportError(e, '上传失败')
   } finally {
     uploading.value = false
   }

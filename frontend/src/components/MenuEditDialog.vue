@@ -36,7 +36,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { menuApi } from '../api'
+import { menuApi, reportError } from '../api'
 import ImageUpload from './ImageUpload.vue'
 import GlassConfirm from './GlassConfirm.vue'
 
@@ -92,7 +92,7 @@ const save = async () => {
     visible.value = false
     emit('saved')
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.detail || '保存失败')
+    reportError(e, '保存失败')
   }
 }
 
@@ -110,7 +110,7 @@ const remove = async () => {
     visible.value = false
     emit('saved')
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.detail || '删除失败')
+    reportError(e, '删除失败')
   }
 }
 </script>

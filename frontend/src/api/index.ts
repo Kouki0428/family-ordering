@@ -1,5 +1,21 @@
 import axios from 'axios'
+import { ElMessage } from 'element-plus'
 import { markNasOffline, nasReachable } from '../composables/useConnectivity'
+
+const OFFLINE_MESSAGE = '当前未连接到服务器'
+let lastOfflineToast = 0
+/** 短时间内的重复离线提示只弹一条 */
+export function showOfflineToast() {
+  const now = Date.now()
+  if (now - lastOfflineToast < 3000) return
+  lastOfflineToast = now
+  ElMessage.warning(OFFLINE_MESSAGE)
+}
+/** 统一的写操作错误提示：离线只弹一条去重提示，其余走后端 detail */
+export function reportError(e: any, fallback = '操作失败') {
+  if (e?.offline) return showOfflineToast()
+  ElMessage.error(e?.response?.data?.detail || fallback)
+}
 
 // Android APK 内由原生层注入；浏览器继续走同源 /api 代理
 const nativeBase = (window as any).__APP_API_BASE__ as string | undefined
@@ -9,19 +25,18 @@ const api = axios.create({
 })
 
 // 拦截器：NAS 不可达时拦截所有写操作，明确提示且不发请求
-const OFFLINE_WRITE_MESSAGE = '当前未连接到服务器，修改不成功'
 api.interceptors.request.use(config => {
   const method = String(config?.method || '').toLowerCase()
   if (method !== 'get' && !nasReachable.value) {
-    const err: any = new Error(OFFLINE_WRITE_MESSAGE)
+    const err: any = new Error(OFFLINE_MESSAGE)
     err.offline = true
-    err.response = { status: 503, data: { detail: OFFLINE_WRITE_MESSAGE } }
+    err.response = { status: 503, data: { detail: OFFLINE_MESSAGE } }
     return Promise.reject(err)
   }
-  const token = localStorage.getItem('token')
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`
-  }
+  try {
+    const token = localStorage.getItem('token')
+    if (token) config.headers.Authorization = `Bearer ${token}`
+  } catch { /* file:// 存储异常时继续发匿名请求 */ }
   return config
 })
 
@@ -33,14 +48,18 @@ const offlineBridge = () => {
     ? bridge : null
 }
 const storeGet = (key: string): string | null => {
-  const bridge = offlineBridge()
-  if (bridge) return bridge.loadOffline(key)
-  try { return localStorage.getItem(key) } catch { return null }
+  try {
+    const bridge = offlineBridge()
+    if (bridge) return bridge.loadOffline(key)
+    return localStorage.getItem(key)
+  } catch { return null }
 }
 const storeSet = (key: string, value: string) => {
-  const bridge = offlineBridge()
-  if (bridge) bridge.saveOffline(key, value)
-  else { try { localStorage.setItem(key, value) } catch { /* 容量满则忽略 */ } }
+  try {
+    const bridge = offlineBridge()
+    if (bridge) bridge.saveOffline(key, value)
+    else localStorage.setItem(key, value)
+  } catch { /* 原生桥或容量异常都不允许中断页面初始化 */ }
 }
 
 const CACHE_PREFIX = 'offline:get:'
@@ -73,29 +92,38 @@ api.interceptors.response.use(
     return response
   },
   error => {
-    const cfg = error.config
-    const method = String(cfg?.method || '').toLowerCase()
-    // 网络错误（无响应）：立即标记为 NAS 不可达，让界面切到缓存模式
-    if (!error.response) markNasOffline()
-    // 网络错误（无响应）且是 GET：返回本地缓存，允许离线浏览
-    if (!error.response && method === 'get') {
-      const cached = readCache(cfg)
-      if (cached !== null) return Promise.resolve({ data: cached, status: 200, config: cfg, headers: {}, statusText: 'offline' })
-    }
-    if (error.response?.status === 401) {
-      localStorage.removeItem('token')
-      localStorage.removeItem('user')
-      // APK 内是 file:// + hash 路由：用 pathname 判断会误跳到
-      // file:///login 变成空白页，这里按环境分别处理。
-      const native = !!(window as any).__APP_NATIVE__
-      const inLogin = native
-        ? window.location.hash.replace(/^#/, '') === '/login'
-        : window.location.pathname === '/login'
-      if (!inLogin) {
-        if (native) window.location.hash = '#/login'   // 只改 hash，保留 file:// 的 path
-        else window.location.href = '/login'
+    // 拦截器内部任何异常都必须吞掉，原错误照常 reject，否则会中断页面初始化
+    try {
+      const cfg = error.config
+      const method = String(cfg?.method || '').toLowerCase()
+      // 网络错误（无响应）：立即标记为 NAS 不可达，让界面切到缓存模式
+      // 同时打上 offline 标记，后续写操作统一走「当前未连接到服务器」去重提示
+      if (!error.response) {
+        error.offline = true
+        markNasOffline()
       }
-    }
+      // 网络错误（无响应）且是 GET：返回本地缓存，允许离线浏览
+      if (!error.response && method === 'get') {
+        const cached = readCache(cfg)
+        if (cached !== null) return Promise.resolve({ data: cached, status: 200, config: cfg, headers: {}, statusText: 'offline' })
+      }
+      if (error.response?.status === 401) {
+        try {
+          localStorage.removeItem('token')
+          localStorage.removeItem('user')
+        } catch { /* 存储异常忽略 */ }
+        // APK 内是 file:// + hash 路由：用 pathname 判断会误跳到
+        // file:///login 变成空白页，这里按环境分别处理。
+        const native = !!(window as any).__APP_NATIVE__
+        const inLogin = native
+          ? window.location.hash.replace(/^#/, '') === '/login'
+          : window.location.pathname === '/login'
+        if (!inLogin) {
+          if (native) window.location.hash = '#/login'   // 只改 hash，保留 file:// 的 path
+          else window.location.href = '/login'
+        }
+      }
+    } catch { /* 缓存/存储异常不影响原错误处理 */ }
     return Promise.reject(error)
   }
 )

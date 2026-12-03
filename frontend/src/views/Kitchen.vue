@@ -64,7 +64,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { orderApi, offlineSnapshot, offlineSave } from '../api'
+import { orderApi, offlineSnapshot, offlineSave, reportError } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 
@@ -101,7 +101,7 @@ const submitRate = async () => {
     if (fresh) rateTarget.value.item.rating = fresh.rating
     rateDialog.value = false
     ElMessage.success('评价已提交，已推送给掌勺人')
-  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '评价失败') }
+  } catch (e: any) { reportError(e, '评价失败') }
 }
 
 const entries = computed(() => {
@@ -140,7 +140,7 @@ const act = async (entry: any, zone: string) => {
     await orderApi.updateItemZone(entry.order.id, entry.index, zone)
     ElMessage.success(zone === '已完成' ? '出餐完成' : '状态已更新')
     loadOrders()
-  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '更新失败') }
+  } catch (e: any) { reportError(e, '更新失败') }
 }
 
 let removeCallback: (() => void) | null = null

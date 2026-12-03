@@ -25,9 +25,16 @@ export function initWebSocket() {
 
   const nativeWs = (window as any).__APP_WS_URL__ as string | undefined
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const token = localStorage.getItem('token') || ''
+  let token = ''
+  try { token = localStorage.getItem('token') || '' } catch { /* file:// 存储异常时按未登录处理 */ }
   const baseUrl = nativeWs || `${protocol}//${window.location.host}/ws`
-  ws = new WebSocket(token ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}` : baseUrl)
+  try {
+    ws = new WebSocket(token ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}` : baseUrl)
+  } catch (e) {
+    // 地址非法或无网时构造 WebSocket 抛错，不能中断页面 onMounted 后续初始化
+    console.error('WebSocket 初始化失败:', e)
+    return
+  }
 
   ws.onopen = () => {
     wsConnected.value = true

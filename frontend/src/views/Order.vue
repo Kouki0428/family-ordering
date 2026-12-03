@@ -195,7 +195,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { menuApi, orderApi, usersApi, offlineSnapshot, offlineSave } from '../api'
+import { menuApi, orderApi, usersApi, offlineSnapshot, offlineSave, reportError } from '../api'
 import { useWebSocket, showNotification, onlineUsers, wsConnected } from '../composables/useWebSocket'
 import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
@@ -368,7 +368,7 @@ const submitOrder = async () => {
     ElMessage.success('报餐已提交')
     cart.value = []; note.value = ''; cartVisible.value = false
     loadMine()
-  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '提交失败') }
+  } catch (e: any) { reportError(e, '提交失败') }
 }
 const claim = async (entry: any) => {
   try {
@@ -376,7 +376,7 @@ const claim = async (entry: any) => {
     ElMessage.success('已认领，进入待掌勺')
     loadToClaim(); loadMine()
     if (!toClaimItems.value.length) showClaim.value = false
-  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '认领失败') }
+  } catch (e: any) { reportError(e, '认领失败') }
 }
 const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : zone === '已取消' ? 'void' : ''
 const statusClass = (s: string) => s === '已完成' ? 'teal' : s === '已取消' ? 'coral' : ''
@@ -394,7 +394,7 @@ const cancelOrder = async (order: any) => {
     await orderApi.cancel(order.id)
     ElMessage.success('已取消')
     loadMine(); loadToClaim()
-  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '取消失败') }
+  } catch (e: any) { reportError(e, '取消失败') }
 }
 const formatDate = (d: string) => new Date(d).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 

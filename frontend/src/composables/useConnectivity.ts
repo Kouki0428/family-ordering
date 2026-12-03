@@ -10,10 +10,11 @@ export async function checkNasReachable(): Promise<boolean> {
   const base = (window as any).__APP_API_BASE__ || ''
   // APK 直接访问 API 的 /health；浏览器走 nginx 的 /api/auth/me
   const url = native ? `${base}/health` : '/api/auth/me'
-  const token = localStorage.getItem('token')
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 3000)
   try {
+    // file:// 下 localStorage 偶尔会抛安全异常，不能让它中断连通性检查
+    const token = localStorage.getItem('token')
     const res = await fetch(url, {
       method: 'GET',
       cache: 'no-store',
