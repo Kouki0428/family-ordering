@@ -1,26 +1,6 @@
 <template>
   <div class="glass-page">
     <div class="glass-shell">
-      <div class="glass glass-lip glass-topbar">
-        <div class="glass-brand">
-          <div class="glass-mark">🍳</div>
-          <div>
-            <h1 class="glass-title">后厨看板</h1>
-            <p class="glass-subtitle">认领 · 掌勺 · 制作 · 完成，一目了然</p>
-          </div>
-        </div>
-        <div class="glass-actions">
-          <nav class="desktop-nav">
-            <button @click="router.push('/order')">🍽️ 报餐</button>
-            <button class="active">🍳 后厨</button>
-            <button v-if="isAdmin" @click="router.push('/admin')">⚙️ 管理</button>
-            <button @click="router.push('/profile')">👤 我的</button>
-          </nav>
-          <span class="chip">👤 {{ user?.username }}</span>
-          <span class="chip" :class="wsConnected ? 'teal' : 'coral'"><i class="dot"></i>{{ wsConnected ? '已连接' : '已断开' }}</span>
-        </div>
-      </div>
-
       <div class="board">
         <section v-for="zone in zones" :key="zone.key" class="zone-col">
           <div class="zone-head glass glass-lip" :class="zone.tone">
@@ -71,9 +51,8 @@ import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import MobileTabbar from '../components/MobileTabbar.vue'
 
 const router = useRouter()
-const { wsConnected, onMessage } = useWebSocket()
+const { onMessage } = useWebSocket()
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
-const isAdmin = computed(() => !!user.value.is_admin)
 const orders = ref<any[]>([])
 
 const entries = computed(() => {
@@ -120,10 +99,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.desktop-nav { display: flex; gap: 4px; margin-right: 6px; }
-.desktop-nav button { border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.66); color: var(--ink-soft); padding: 8px 12px; border-radius: 12px; font: inherit; font-size: 12px; cursor: pointer; }
-.desktop-nav button.active { color: var(--warm-deep); background: rgba(255,226,176,0.72); font-weight: 600; }
-@media (max-width: 720px) { .desktop-nav { display: none; } }
 .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .zone-col { min-width: 0; }
 .zone-head { display: flex; align-items: center; gap: 10px; padding: 14px; margin-bottom: 12px; }

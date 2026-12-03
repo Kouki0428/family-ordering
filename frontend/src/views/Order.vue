@@ -1,27 +1,6 @@
 <template>
   <div class="glass-page">
     <div class="glass-shell">
-      <div class="glass glass-lip glass-topbar">
-        <div class="glass-brand">
-          <div class="glass-mark">🍜</div>
-          <div>
-            <h1 class="glass-title">家庭报餐</h1>
-            <p class="glass-subtitle">选菜、指定给谁，提交后等人认领掌勺</p>
-          </div>
-        </div>
-        <div class="glass-actions">
-          <nav class="desktop-nav">
-            <button class="active">🍽️ 报餐</button>
-            <button @click="router.push('/kitchen')">🍳 后厨</button>
-            <button v-if="isAdmin" @click="router.push('/admin')">⚙️ 管理</button>
-            <button @click="router.push('/profile')">👤 我的</button>
-          </nav>
-          <span class="chip" :class="wsConnected ? 'teal' : 'coral'"><i class="dot"></i>{{ wsConnected ? '实时同步' : '已断开' }}</span>
-          <span class="chip">{{ user?.username }}</span>
-          <el-button text size="small" @click="logout">退出</el-button>
-        </div>
-      </div>
-
       <!-- 待我认领 -->
       <div v-if="toClaimCount" class="claim-banner glass glass-lip" @click="showClaim = true">
         <span class="claim-icon">✋</span>
@@ -166,9 +145,8 @@ import MenuEditDialog from '../components/MenuEditDialog.vue'
 import MobileTabbar from '../components/MobileTabbar.vue'
 
 const router = useRouter()
-const { wsConnected, onMessage } = useWebSocket()
+const { onMessage } = useWebSocket()
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
-const isAdmin = computed(() => !!user.value.is_admin)
 
 const menus = ref<any[]>([])
 const members = ref<any[]>([])
@@ -273,7 +251,6 @@ const cancelOrder = async (order: any) => {
   } catch (e: any) { ElMessage.error(e.response?.data?.detail || '取消失败') }
 }
 const formatDate = (d: string) => new Date(d).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); router.replace('/login') }
 
 let removeCallback: (() => void) | null = null
 let refreshTimer: ReturnType<typeof setInterval> | null = null
@@ -296,10 +273,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.desktop-nav { display: flex; gap: 4px; margin-right: 6px; }
-.desktop-nav button { border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.66); color: var(--ink-soft); padding: 8px 12px; border-radius: 12px; font: inherit; font-size: 12px; cursor: pointer; }
-.desktop-nav button.active { color: var(--warm-deep); background: rgba(255,226,176,0.72); font-weight: 600; }
-@media (max-width: 720px) { .desktop-nav { display: none; } }
 .claim-banner { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 18px; cursor: pointer; border-color: rgba(242,163,60,0.5); }
 .claim-icon { font-size: 24px; }
 .claim-banner strong { font-size: 14px; color: var(--warm-deep); }

@@ -1,27 +1,6 @@
 <template>
   <div class="glass-page">
     <div class="glass-shell">
-      <div class="glass glass-lip glass-topbar">
-        <div class="glass-brand">
-          <div class="glass-mark">⚙️</div>
-          <div>
-            <h1 class="glass-title">管理后台</h1>
-            <p class="glass-subtitle">管菜单、看订单、分配家人权限</p>
-          </div>
-        </div>
-        <div class="glass-actions">
-          <nav class="desktop-nav">
-            <button @click="router.push('/order')">🍽️ 报餐</button>
-            <button @click="router.push('/kitchen')">🍳 后厨</button>
-            <button class="active">⚙️ 管理</button>
-            <button @click="router.push('/profile')">👤 我的</button>
-          </nav>
-          <span class="chip" :class="wsConnected ? 'teal' : 'coral'"><i class="dot"></i>{{ wsConnected ? '实时同步' : '已断开' }}</span>
-          <span class="chip">👤 {{ user?.username }}</span>
-          <el-button size="small" @click="logout">退出</el-button>
-        </div>
-      </div>
-
       <div class="glass glass-lip panel">
         <el-tabs v-model="activeTab">
           <el-tab-pane label="菜单管理" name="menus">
@@ -145,7 +124,7 @@ import ImageUpload from '../components/ImageUpload.vue'
 import MobileTabbar from '../components/MobileTabbar.vue'
 
 const router = useRouter()
-const { wsConnected, onMessage } = useWebSocket()
+const { onMessage } = useWebSocket()
 const activeTab = ref('menus')
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const menus = ref<any[]>([])
@@ -208,7 +187,6 @@ const deleteUser = async (id: number) => {
   try { await usersApi.delete(id); ElMessage.success('已删除'); loadUsers() }
   catch (e: any) { ElMessage.error(e.response?.data?.detail || '删除失败') }
 }
-const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); router.replace('/login') }
 
 let removeCallback: (() => void) | null = null
 onMounted(() => {
@@ -225,19 +203,6 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 </script>
 
 <style scoped>
-.desktop-nav { display: flex; gap: 4px; margin-right: 6px; }
-.desktop-nav button {
-  border: 1px solid rgba(255,255,255,0.8);
-  background: rgba(255,255,255,0.66);
-  color: var(--ink-soft);
-  padding: 8px 12px;
-  border-radius: 12px;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.desktop-nav button.active { color: var(--warm-deep); background: rgba(255,226,176,0.72); font-weight: 600; }
-@media (max-width: 720px) { .desktop-nav { display: none; } }
 .tab-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tab-head .panel-title { margin-bottom: 8px; }
 .admin-tabs :deep(.el-tabs__header) { margin-bottom: 18px; }

@@ -1,25 +1,6 @@
 <template>
   <div class="glass-page">
     <div class="glass-shell">
-      <div class="glass glass-lip glass-topbar">
-        <div class="glass-brand">
-          <div class="glass-mark">👤</div>
-          <div>
-            <h1 class="glass-title">个人中心</h1>
-            <p class="glass-subtitle">账户信息 · 历史报餐 · 登出</p>
-          </div>
-        </div>
-        <div class="glass-actions">
-          <nav class="desktop-nav">
-            <button @click="router.push('/order')">🍽️ 报餐</button>
-            <button @click="router.push('/kitchen')">🍳 后厨</button>
-            <button v-if="isAdmin" @click="router.push('/admin')">⚙️ 管理</button>
-            <button class="active">👤 我的</button>
-          </nav>
-          <span class="chip" :class="wsConnected ? 'teal' : 'coral'"><i class="dot"></i>{{ wsConnected ? '已连接' : '已断开' }}</span>
-        </div>
-      </div>
-
       <div class="panel glass glass-lip">
         <h2 class="panel-title">账户信息</h2>
         <div class="profile-card">
@@ -75,7 +56,7 @@ import { useWebSocket } from '../composables/useWebSocket'
 import MobileTabbar from '../components/MobileTabbar.vue'
 
 const router = useRouter()
-const { wsConnected, onMessage } = useWebSocket()
+const { onMessage } = useWebSocket()
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const isAdmin = computed(() => !!user.value.is_admin)
 const orders = ref<any[]>([])
@@ -108,10 +89,6 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 </script>
 
 <style scoped>
-.desktop-nav { display: flex; gap: 4px; margin-right: 6px; }
-.desktop-nav button { border: 1px solid rgba(255,255,255,0.8); background: rgba(255,255,255,0.66); color: var(--ink-soft); padding: 8px 12px; border-radius: 12px; font: inherit; font-size: 12px; cursor: pointer; }
-.desktop-nav button.active { color: var(--warm-deep); background: rgba(255,226,176,0.72); font-weight: 600; }
-@media (max-width: 720px) { .desktop-nav { display: none; } }
 .profile-card { display: flex; align-items: center; gap: 14px; }
 .avatar { width: 52px; height: 52px; border-radius: 18px; display: grid; place-items: center; font-size: 22px; font-weight: 600; color: var(--warm-deep); background: linear-gradient(145deg, rgba(255,255,255,0.95), rgba(255,226,176,0.6)); border: 1px solid var(--glass-hi); box-shadow: var(--glass-shadow); }
 .profile-info { display: flex; flex-direction: column; gap: 5px; flex: 1; }

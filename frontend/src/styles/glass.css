@@ -64,7 +64,7 @@ body::before {
   position: relative;
   z-index: 1;
   min-height: 100vh;
-  padding: calc(20px + var(--safe-top)) 20px calc(28px + var(--safe-bottom));
+  padding: calc(20px + var(--safe-top)) 20px calc(100px + var(--safe-bottom));
 }
 
 .glass-shell { width: 100%; max-width: 1180px; margin: 0 auto; }
@@ -241,10 +241,10 @@ body::before {
 
 .empty { padding: 44px 20px; text-align: center; color: var(--ink-faint); font-size: 13px; }
 
-/* 吸底购物车 */
+/* 吸底购物车（抬高避开底部 dock） */
 .cart-bar {
   position: sticky;
-  bottom: calc(14px + var(--safe-bottom));
+  bottom: calc(88px + var(--safe-bottom));
   z-index: 30;
   margin-top: 18px;
   padding: 12px 16px;
@@ -262,13 +262,14 @@ body::before {
 .cart-summary strong { font-size: 14px; }
 .cart-summary span { font-size: 12px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50vw; }
 
-/* 移动端底部导航 */
+/* 底部导航（全端统一） */
 .tabbar {
-  display: none;
+  display: flex;
   position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: calc(12px + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(14px + var(--safe-bottom));
+  width: min(460px, calc(100% - 24px));
   z-index: 40;
   padding: 8px 6px;
   border-radius: 22px;
@@ -367,8 +368,6 @@ body::before {
 
 @media (max-width: 720px) {
   .glass-page { padding: calc(12px + var(--safe-top)) 12px calc(96px + var(--safe-bottom)); }
-  .glass-topbar { padding: 14px; align-items: flex-start; flex-direction: column; }
-  .glass-actions { justify-content: flex-start; width: 100%; }
   .panel { padding: 14px; border-radius: 20px; }
   .menu-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .dish-media { height: 96px; }
@@ -376,9 +375,8 @@ body::before {
   .dish-name { font-size: 13px; }
   .dish-add { width: 32px; height: 32px; bottom: 12px; right: 10px; }
   .order-grid { grid-template-columns: 1fr; }
-  .cart-bar { bottom: calc(84px + var(--safe-bottom)); }
+  .cart-bar { bottom: calc(88px + var(--safe-bottom)); }
   .cart-summary span { max-width: 40vw; }
-  .tabbar { display: flex; }
   .login-card { padding: 26px 22px; border-radius: 26px; }
 }
 
