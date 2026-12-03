@@ -23,8 +23,15 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login'
+      // APK 内是 file:// + hash 路由：用 pathname 判断会误跳到
+      // file:///login 变成空白页，这里按环境分别处理。
+      const native = !!(window as any).__APP_NATIVE__
+      const inLogin = native
+        ? window.location.hash.replace(/^#/, '') === '/login'
+        : window.location.pathname === '/login'
+      if (!inLogin) {
+        if (native) window.location.hash = '#/login'   // 只改 hash，保留 file:// 的 path
+        else window.location.href = '/login'
       }
     }
     return Promise.reject(error)

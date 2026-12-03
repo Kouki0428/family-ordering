@@ -71,6 +71,7 @@ const open = ref(false)
 }
 .nb-panel {
   position: absolute; top: 50px; left: 0; width: min(360px, calc(100vw - 24px));
+  z-index: 2501; /* 必须高于 nb-mask(2400)，否则遮罩盖住面板文字 */
   max-height: min(70vh, 520px); overflow-y: auto;
   padding: var(--spacing-16); border-radius: var(--radius-cards);
   color: var(--ink);

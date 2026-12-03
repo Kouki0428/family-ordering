@@ -98,11 +98,11 @@
           <!-- GitHub 风格格子图 -->
           <div class="heatmap-wrap">
             <div class="heatmap-months">
-              <span v-for="tick in monthTicks" :key="tick.label" :style="{ '--col': tick.col - 1 } as any">{{ tick.label }}</span>
+              <span v-for="tick in monthTicks" :key="tick.label" :style="{ left: `${((tick.col - 1) / heatmapWeeks) * 100}%` }">{{ tick.label }}</span>
             </div>
             <div class="heatmap-body">
               <div class="heatmap-weekdays"><span>一</span><span>三</span><span>五</span></div>
-              <div class="heatmap-grid">
+              <div class="heatmap-grid" :style="{ gridTemplateColumns: `repeat(${heatmapWeeks}, minmax(0, 1fr))` }">
                 <div v-for="cell in heatmapCells" :key="cell.date" class="heatmap-cell" :class="`level-${cell.level}`" :title="`${cell.date} · ${cell.count} 道菜`" @click="pickDate(cell.date)">
                   <span v-if="cell.count" class="cell-count">{{ cell.count }}</span>
                 </div>
@@ -269,6 +269,7 @@ const heatmapCells = computed(() => {
   }
   return cells
 })
+const heatmapWeeks = computed(() => Math.max(1, Math.ceil(heatmapCells.value.length / 7)))
 // 月份标签按格子实际周列定位（每 7 天一列）
 const monthTicks = computed(() => {
   const year = archiveYear.value
@@ -428,13 +429,13 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .archive-filters { display: flex; flex-wrap: wrap; gap: var(--spacing-16); margin-top: var(--spacing-16); }
 .filter-row { display: flex; align-items: center; gap: var(--spacing-8); }
 .filter-row label { font-size: var(--text-label); color: var(--ink-soft); }
-.heatmap-wrap { --cell: 11px; --gap: 3px; --step: calc(var(--cell) + var(--gap)); margin-top: var(--spacing-24); overflow-x: auto; max-width: 100%; padding-bottom: 6px; }
-.heatmap-months { position: relative; height: 16px; font-size: 10px; color: var(--ink-faint); margin-left: 20px; margin-bottom: 4px; }
-.heatmap-months span { position: absolute; left: calc(var(--col) * var(--step)); white-space: nowrap; }
+.heatmap-wrap { --gap: 2px; margin-top: var(--spacing-24); width: 100%; max-width: 100%; }
+.heatmap-months { position: relative; height: 14px; font-size: 10px; color: var(--ink-faint); margin-left: 18px; margin-bottom: 4px; }
+.heatmap-months span { position: absolute; top: 0; white-space: nowrap; transform: translateX(-2px); }
 .heatmap-body { display: flex; gap: 4px; }
-.heatmap-weekdays { display: flex; flex-direction: column; justify-content: space-between; width: 16px; height: calc(7 * var(--cell) + 6 * var(--gap)); font-size: 9px; color: var(--ink-faint); }
-.heatmap-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, var(--cell)); grid-auto-columns: var(--cell); gap: var(--gap); }
-.heatmap-cell { width: var(--cell); height: var(--cell); border-radius: 2px; background: rgba(37,65,74,0.08); position: relative; cursor: pointer; }
+.heatmap-weekdays { display: flex; flex-direction: column; justify-content: space-around; width: 14px; font-size: 9px; color: var(--ink-faint); }
+.heatmap-grid { flex: 1 1 auto; min-width: 0; display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: var(--gap); }
+.heatmap-cell { width: 100%; aspect-ratio: 1; border-radius: 2px; background: rgba(37,65,74,0.08); position: relative; cursor: pointer; }
 .heatmap-cell.level-0 { background: rgba(37,65,74,0.07); }
 .heatmap-cell.level-1 { background: rgba(92,140,134,0.35); }
 .heatmap-cell.level-2 { background: rgba(92,140,134,0.55); }
@@ -442,13 +443,13 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .heatmap-cell.level-4 { background: rgba(63,110,104,0.95); }
 .heatmap-cell .cell-count { display: none; }
 .heatmap-legend { display: flex; align-items: center; gap: 4px; justify-content: flex-end; margin-top: 8px; font-size: 10px; color: var(--ink-faint); }
-.heatmap-legend .heatmap-cell { cursor: default; }
+.heatmap-legend .heatmap-cell { cursor: default; width: 10px; height: 10px; aspect-ratio: auto; flex: 0 0 10px; }
 .archive-list { display: grid; gap: 8px; margin-top: var(--spacing-16); }
 .archive-record { display: flex; align-items: center; gap: var(--spacing-8); flex-wrap: wrap; padding: 10px var(--spacing-12); border-radius: var(--r-sm); background: var(--color-glass-mist); font-size: var(--text-body); }
 .archive-record strong { font-weight: var(--font-weight-medium); }
 .archive-record .order-id { margin-left: auto; font-size: var(--text-label); color: var(--ink-faint); }
 @media (max-width: 720px) {
-  .heatmap-wrap { --cell: 8px; --gap: 2px; }
+  .heatmap-wrap { --gap: 1px; }
   .archive-filters { gap: 10px; }
   .filter-row label { display: none; }
 }

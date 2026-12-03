@@ -4,14 +4,15 @@
       <!-- 顶部胶囊栏：左=通知设置，右=在线状态 -->
       <div class="top-capsules">
         <NotificationBell inline />
-        <el-popover placement="bottom-end" :width="200" trigger="click">
+        <el-popover placement="bottom-end" :width="200" trigger="click" popper-class="glass-popper">
           <template #reference>
             <button class="top-capsule glass glass-lip">
-              <span class="online-dot" :class="{ on: onlineUsers.length > 0 }" />
-              <span>在线 {{ onlineUsers.length }} 人</span>
+              <span class="online-dot" :class="{ on: wsConnected }" />
+              <span>{{ wsConnected ? `在线 ${onlineUsers.length} 人` : '未连接' }}</span>
             </button>
           </template>
           <div class="online-list">
+            <div v-if="!wsConnected" class="empty">连接已断开，正在重试…</div>
             <div v-for="m in onlineMembers" :key="m.id" class="online-member">
               <span class="online-dot on" /><span>{{ m.name }}</span>
             </div>
@@ -198,7 +199,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { menuApi, orderApi, usersApi } from '../api'
-import { useWebSocket, showNotification, onlineUsers } from '../composables/useWebSocket'
+import { useWebSocket, showNotification, onlineUsers, wsConnected } from '../composables/useWebSocket'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 import DateTimeSheet from '../components/DateTimeSheet.vue'
