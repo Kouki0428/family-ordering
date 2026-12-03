@@ -196,9 +196,9 @@ def _order_summary(order: Order) -> str:
     return f"餐段：{order.meal_type or '早餐'}" + (f" · {when}" if when else "") + "\n" + "、".join(parts)
 
 
-def notify_mail(title: str, body: str, extra: str = "") -> None:
+def notify_mail(title: str, body: str, extra: str = "", event_type: str = "") -> None:
     """后台发邮件，不阻塞业务主流程"""
-    asyncio.create_task(send_notification(title, body, extra))
+    asyncio.create_task(send_notification(title, body, extra, event_type=event_type))
 
 
 async def broadcast_order_created(order: Order, db: Session):
@@ -344,6 +344,7 @@ async def create_order(
         f"新报餐 · #{db_order.id}",
         f"{current_user.username} 提交了新的报餐",
         _order_summary(db_order) + (f"\n备注：{db_order.note}" if db_order.note else ""),
+        event_type="order_created",
     )
     return _serialize_order(db_order, current_user.username)
 
@@ -408,6 +409,7 @@ async def update_item_zone(
             f"菜品已齐 · #{order.id}",
             f"{current_user.username} 完成了最后一道菜，可以开饭了",
             _order_summary(order),
+            event_type="order_done",
         )
     return _serialize_order(order, _order_username(db, order))
 
@@ -471,6 +473,7 @@ async def rate_item(
         f"收到菜品评价 · #{order.id}",
         f"{current_user.username} 评价了「{item.get('name', '菜品')}」",
         f"{rating.get('stars', 0)} 星\n{rating.get('comment', '暂无评语')}",
+        event_type="item_rated",
     )
     return _serialize_order(order, _order_username(db, order))
 
@@ -558,5 +561,6 @@ async def cancel_order(
         f"订单已取消 · #{order.id}",
         f"{current_user.username} 取消了一笔报餐",
         _order_summary(order),
+        event_type="order_cancelled",
     )
     return _serialize_order(order, _order_username(db, order))

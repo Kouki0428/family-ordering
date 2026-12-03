@@ -1,7 +1,19 @@
 <template>
   <div class="glass-page">
     <div class="glass-shell">
-      <div class="panel glass glass-lip">
+      <!-- 二级菜单 -->
+      <div class="panel glass glass-lip subnav-panel">
+        <LiquidCapsule
+          tone="light"
+          fit
+          :options="tabOptions"
+          :model-value="activeTab"
+          @update:model-value="activeTab = $event as string"
+        />
+      </div>
+
+      <!-- 账户信息 -->
+      <div v-if="activeTab === 'account'" class="panel glass glass-lip">
         <h2 class="panel-title">账户信息</h2>
         <div class="profile-card">
           <div class="avatar">{{ (user.username || '?').slice(0, 1).toUpperCase() }}</div>
@@ -18,7 +30,8 @@
         </div>
       </div>
 
-      <div class="panel glass glass-lip">
+      <!-- 历史报餐 -->
+      <div v-else-if="activeTab === 'history'" class="panel glass glass-lip">
         <div class="panel-head">
           <h2 class="panel-title">历史报餐 <span class="hint">{{ orders.length }} 单</span></h2>
           <LiquidCapsule
@@ -50,6 +63,29 @@
           </div>
         </div>
       </div>
+
+      <!-- 通知 -->
+      <div v-else class="panel glass glass-lip">
+        <h2 class="panel-title">通知设置 <span class="hint">邮箱通知走公网，手机在外网也能收到</span></h2>
+        <div class="notify-form">
+          <div class="notify-row">
+            <label>收件邮箱</label>
+            <el-input v-model="notifyCfg.notify_email" placeholder="留空则不接收邮件通知" />
+          </div>
+          <div class="notify-row">
+            <label>接收的消息</label>
+            <div class="notify-types">
+              <el-checkbox v-for="t in notifyTypeOptions" :key="t.value" v-model="checkedTypes" :value="t.value">
+                {{ t.label }}
+              </el-checkbox>
+            </div>
+          </div>
+        </div>
+        <div class="notify-actions">
+          <el-button type="primary" @click="saveNotify">保存设置</el-button>
+        </div>
+        <p class="tip">不勾选任何类型则默认接收全部通知。发件邮箱由管理员在「管理 → 邮件设置」中配置。</p>
+      </div>
     </div>
 
     <el-dialog v-model="usernameDialog" title="修改用户名" width="min(380px, 92vw)" align-center>
@@ -78,7 +114,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { authApi, orderApi } from '../api'
+import { authApi, orderApi, settingsApi } from '../api'
 import { useWebSocket } from '../composables/useWebSocket'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 import { isNativeApp, openNativeSettings } from '../utils/native'
@@ -88,6 +124,14 @@ const { onMessage } = useWebSocket()
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const isAdmin = computed(() => !!user.value.is_admin)
 const orders = ref<any[]>([])
+
+const tabOptions = [
+  { value: 'account', label: '账户信息' },
+  { value: 'history', label: '历史报餐' },
+  { value: 'notify', label: '通知' },
+]
+const activeTab = ref('account')
+
 const activeFilter = ref('全部')
 const usernameDialog = ref(false)
 const newUsername = ref('')
@@ -98,6 +142,15 @@ const confirmPassword = ref('')
 const filters = ['全部', '进行中', '已完成', '已取消']
 const filterOptions = filters.map(f => ({ value: f, label: f }))
 
+const notifyTypeOptions = [
+  { value: 'order_created', label: '新报餐' },
+  { value: 'order_done', label: '菜品已齐' },
+  { value: 'item_rated', label: '菜品评价' },
+  { value: 'order_cancelled', label: '订单取消' },
+]
+const notifyCfg = ref({ notify_email: '', notify_types: [] as string[] })
+const checkedTypes = ref<string[]>([])
+
 const filteredOrders = computed(() => {
   if (activeFilter.value === '全部') return orders.value
   if (activeFilter.value === '已完成') return orders.value.filter(o => o.status === '已完成')
@@ -107,6 +160,20 @@ const filteredOrders = computed(() => {
 
 const loadOrders = async () => {
   try { orders.value = await orderApi.listMine() } catch { ElMessage.error('加载历史记录失败') }
+}
+const loadNotify = async () => {
+  try {
+    const r = await settingsApi.getNotify()
+    notifyCfg.value = { notify_email: r.notify_email || '', notify_types: r.notify_types || [] }
+    checkedTypes.value = [...(r.notify_types || [])]
+  } catch { /* ignore */ }
+}
+const saveNotify = async () => {
+  try {
+    const payload = { notify_email: notifyCfg.value.notify_email, notify_types: checkedTypes.value }
+    await settingsApi.saveNotify(payload)
+    ElMessage.success('通知设置已保存')
+  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '保存失败') }
 }
 const statusClass = (s: string) => s === '已完成' ? 'teal' : s === '已取消' ? 'coral' : ''
 const zoneClass = (zone: string) => zone === '待认领' ? 'warm' : zone === '待掌勺' ? 'teal' : zone === '制作中' ? 'coral' : ''
@@ -139,7 +206,7 @@ const logout = () => { localStorage.removeItem('token'); localStorage.removeItem
 
 let removeCallback: (() => void) | null = null
 onMounted(() => {
-  loadOrders()
+  loadOrders(); loadNotify()
   removeCallback = onMessage((data) => {
     if (['order_created', 'item_zone_changed', 'order_status_changed', 'order_cancelled', 'order_deleted'].includes(data.type)) loadOrders()
   })
@@ -148,6 +215,7 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 </script>
 
 <style scoped>
+.subnav-panel { margin-bottom: var(--spacing-16); }
 .profile-card { display: flex; align-items: center; gap: var(--spacing-16); }
 .avatar { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; font-size: 22px; font-weight: var(--font-weight-semibold); color: var(--color-focus); background: var(--color-glass-mist); border: 1px solid var(--glass-hi); }
 .profile-info { display: flex; flex-direction: column; gap: 5px; flex: 1; }
@@ -168,4 +236,10 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .zone-tag.warm { color: #6B4A1B; background: rgba(244,236,219,0.94); }
 .zone-tag.teal { color: #1F5B56; background: rgba(222,239,235,0.94); }
 .zone-tag.coral { color: #8B3F3F; background: rgba(247,232,232,0.94); }
+.notify-form { display: grid; gap: var(--spacing-16); margin-top: var(--spacing-16); }
+.notify-row { display: grid; grid-template-columns: 110px 1fr; align-items: start; gap: var(--spacing-12); }
+.notify-row label { font-size: var(--text-label); color: var(--ink-soft); padding-top: 8px; }
+.notify-types { display: flex; flex-wrap: wrap; gap: var(--spacing-12); }
+.notify-actions { margin-top: var(--spacing-16); }
+.tip { margin: var(--spacing-16) 0 0; padding: 10px var(--spacing-12); font-size: var(--text-label); color: var(--ink-soft); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.08); border-radius: var(--r-sm); }
 </style>

@@ -59,6 +59,19 @@ def _migrate_orders_table():
             conn.execute(text("ALTER TABLE orders ADD COLUMN cancelled BOOLEAN DEFAULT 0"))
 
 
+def _migrate_users_table():
+    """用户表加通知偏好列（幂等）"""
+    with engine.begin() as conn:
+        tables = {row[0] for row in conn.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
+        if "users" not in tables:
+            return
+        columns = {row[1] for row in conn.execute(text("PRAGMA table_info(users)"))}
+        if "notify_email" not in columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN notify_email VARCHAR(120) DEFAULT ''"))
+        if "notify_types" not in columns:
+            conn.execute(text("ALTER TABLE users ADD COLUMN notify_types JSON DEFAULT '[]'"))
+
+
 def _migrate_order_items():
     """把历史订单的菜品 JSON 补上四区字段（幂等）"""
     legacy_map = {"待确认": "待掌勺", "预订": "制作中", "已完成": "已完成"}
@@ -96,8 +109,9 @@ def _migrate_order_items():
 
 def init_db():
     """初始化数据库表结构"""
-    from app.models import Menu, Order, User  # noqa: F401
+    from app.models import Menu, Order, Setting, User  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
     _migrate_orders_table()
+    _migrate_users_table()
     _migrate_order_items()

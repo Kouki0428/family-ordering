@@ -84,6 +84,44 @@
             </div>
             <p class="tip">首位用户（ID 1）始终是管理员，其资格不可取消；其他人的管理员权限在这里勾选即可。</p>
           </el-tab-pane>
+
+          <el-tab-pane label="邮件设置" name="mail" v-if="user?.is_admin">
+            <h2 class="panel-title">发件邮箱 <span class="hint">用于把报餐通知发到家人邮箱，走公网，外网也能收到</span></h2>
+            <div class="mail-form">
+              <div class="mail-row">
+                <label>启用邮件通知</label>
+                <el-switch v-model="mailCfg.enabled" />
+              </div>
+              <div class="mail-row">
+                <label>SMTP 服务器</label>
+                <el-input v-model="mailCfg.host" placeholder="smtp.qq.com / smtp.163.com / smtp-mail.outlook.com" />
+              </div>
+              <div class="mail-row">
+                <label>端口</label>
+                <el-input-number v-model="mailCfg.port" :min="1" :max="65535" />
+              </div>
+              <div class="mail-row">
+                <label>发件邮箱</label>
+                <el-input v-model="mailCfg.user" placeholder="你的邮箱地址" />
+              </div>
+              <div class="mail-row">
+                <label>授权码</label>
+                <el-input v-model="mailCfg.password" type="password" show-password placeholder="SMTP 授权码，不是登录密码" />
+              </div>
+              <div class="mail-row">
+                <label>加密方式</label>
+                <el-select v-model="mailCfg.tls" style="width: 100%">
+                  <el-option label="SSL（端口 465，QQ/163 推荐）" :value="false" />
+                  <el-option label="STARTTLS（端口 587，Outlook 用）" :value="true" />
+                </el-select>
+              </div>
+            </div>
+            <div class="mail-actions">
+              <el-button type="primary" @click="saveMail">保存设置</el-button>
+              <el-button @click="sendTestMail">发送测试邮件</el-button>
+            </div>
+            <p class="tip">QQ 邮箱：设置 → 账户 → 开启 SMTP → 生成 16 位授权码；Outlook：需两步验证 → 生成应用密码，端口 587 + STARTTLS。收件邮箱在「我的 → 通知」里设置。</p>
+          </el-tab-pane>
         </el-tabs>
       </div>
     </div>
@@ -117,7 +155,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { menuApi, orderApi, authApi, usersApi } from '../api'
+import { menuApi, orderApi, authApi, usersApi, settingsApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
 import ImageUpload from '../components/ImageUpload.vue'
 
@@ -128,6 +166,24 @@ const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const menus = ref<any[]>([])
 const orders = ref<any[]>([])
 const users = ref<any[]>([])
+const mailCfg = ref({ enabled: false, host: '', port: 465, user: '', password: '', tls: false })
+const loadMail = async () => {
+  try { mailCfg.value = { ...mailCfg.value, ...await settingsApi.getMail() } } catch { /* ignore */ }
+}
+const saveMail = async () => {
+  try {
+    await settingsApi.saveMail(mailCfg.value)
+    ElMessage.success('发件邮箱设置已保存')
+    loadMail()
+  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '保存失败') }
+}
+const sendTestMail = async () => {
+  try {
+    await settingsApi.saveMail(mailCfg.value)
+    const r = await settingsApi.testMail()
+    ElMessage[r.ok ? 'success' : 'warning'](r.message)
+  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '测试失败') }
+}
 const menuDialogVisible = ref(false)
 const editingMenu = ref<any>(null)
 const meals = [
@@ -205,7 +261,7 @@ const deleteUser = async (id: number) => {
 
 let removeCallback: (() => void) | null = null
 onMounted(() => {
-  loadMenus(); loadOrders(); loadUsers()
+  loadMenus(); loadOrders(); loadUsers(); loadMail()
   removeCallback = onMessage((data) => {
     if (data.type === 'order_created' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'order_deleted') {
       loadOrders()
@@ -222,4 +278,8 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .tab-head .panel-title { margin-bottom: 8px; }
 .admin-tabs :deep(.el-tabs__header) { margin-bottom: var(--spacing-16); }
 .tip { margin: var(--spacing-12) 0 0; padding: 10px var(--spacing-12); font-size: var(--text-label); color: var(--ink-soft); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.08); border-radius: var(--r-sm); }
+.mail-form { display: grid; gap: var(--spacing-12); max-width: 560px; margin-top: var(--spacing-16); }
+.mail-row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: var(--spacing-12); }
+.mail-row label { font-size: var(--text-label); color: var(--ink-soft); }
+.mail-actions { display: flex; gap: var(--spacing-12); margin-top: var(--spacing-16); }
 </style>

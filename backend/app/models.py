@@ -13,7 +13,17 @@ class User(Base):
     username = Column(String(50), unique=True, nullable=False, index=True)
     password = Column(String(128), nullable=False)  # bcrypt 加密
     is_admin = Column(Boolean, nullable=False, default=False)  # 是否管理员
+    notify_email = Column(String(120), default="")  # 接收通知的邮箱
+    notify_types = Column(JSON, default=list)  # 接收的消息类型列表
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class Setting(Base):
+    """全局设置（key-value，值为 JSON），如发件邮箱配置"""
+    __tablename__ = "settings"
+
+    key = Column(String(80), primary_key=True)
+    value = Column(JSON, nullable=False)
 
 
 class Menu(Base):

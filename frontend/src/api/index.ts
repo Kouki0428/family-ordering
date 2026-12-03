@@ -103,6 +103,15 @@ export const usersApi = {
   delete: (id: number) => api.delete(`/api/users/${id}`).then(r => r.data),
 }
 
+// 设置相关
+export const settingsApi = {
+  getMail: () => api.get('/api/settings/mail').then(r => r.data),
+  saveMail: (data: any) => api.put('/api/settings/mail', data).then(r => r.data),
+  testMail: () => api.post('/api/settings/mail/test').then(r => r.data),
+  getNotify: () => api.get('/api/settings/notify').then(r => r.data),
+  saveNotify: (data: any) => api.put('/api/settings/notify', data).then(r => r.data),
+}
+
 // WebSocket 连接
 export function createWebSocket(): WebSocket {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'

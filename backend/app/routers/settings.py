@@ -1,0 +1,99 @@
+"""设置：发件邮箱配置（管理员）、个人通知偏好（家庭成员）"""
+import smtplib
+import ssl
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.auth import get_current_user
+from app.database import get_db
+from app.mail import get_config, save_config
+from app.models import User
+
+router = APIRouter(prefix="/api/settings", tags=["settings"])
+
+
+class MailConfigIn(BaseModel):
+    enabled: bool = False
+    host: str = ""
+    port: int = 465
+    user: str = ""
+    password: str = ""
+    tls: bool = False
+
+
+class NotifyIn(BaseModel):
+    notify_email: str = ""
+    notify_types: List[str] = []
+
+
+def _require_admin(current_user):
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="仅管理员可操作")
+
+
+@router.get("/mail")
+def get_mail_config(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    """管理员读取发件配置（授权码打码返回）"""
+    _require_admin(current_user)
+    cfg = get_config(db)
+    pw = cfg.get("password", "")
+    return {
+        **cfg,
+        "password": (pw[:2] + "****" + pw[-2:]) if len(pw) > 4 else ("****" if pw else ""),
+    }
+
+
+@router.put("/mail")
+def update_mail_config(data: MailConfigIn, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    """管理员保存发件配置。授权码传空串表示沿用原值。"""
+    _require_admin(current_user)
+    cfg = get_config(db)
+    payload = data.model_dump()
+    if not payload["password"]:
+        payload["password"] = cfg.get("password", "")
+    payload["fallback_to"] = cfg.get("fallback_to", [])
+    return save_config(db, payload)
+
+
+@router.post("/mail/test")
+async def test_mail(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    """管理员发送一封测试邮件到自己的收件邮箱（或发件邮箱）"""
+    _require_admin(current_user)
+    cfg = get_config(db)
+    if not (cfg.get("host") and cfg.get("user") and cfg.get("password")):
+        raise HTTPException(status_code=400, detail="请先填写 SMTP 配置")
+    recipient = current_user.notify_email or cfg["user"]
+    try:
+        import asyncio
+        from app.mail import _send_sync
+        await asyncio.to_thread(
+            _send_sync, cfg, [recipient],
+            "测试邮件", "如果你收到这封邮件，说明发件邮箱配置成功。", "",
+        )
+        return {"ok": True, "message": f"测试邮件已发送到 {recipient}"}
+    except Exception as e:
+        return {"ok": False, "message": f"发送失败：{e}"}
+
+
+@router.get("/notify")
+def get_notify(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    """读取自己的通知偏好"""
+    return {
+        "notify_email": current_user.notify_email or "",
+        "notify_types": current_user.notify_types or [],
+    }
+
+
+@router.put("/notify")
+def update_notify(data: NotifyIn, db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    """保存自己的通知偏好"""
+    user = db.query(User).filter(User.id == current_user.id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    user.notify_email = data.notify_email.strip()
+    user.notify_types = data.notify_types
+    db.commit()
+    return {"notify_email": user.notify_email, "notify_types": user.notify_types}
