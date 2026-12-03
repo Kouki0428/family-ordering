@@ -82,6 +82,7 @@ export const orderApi = {
   listAll: () => api.get('/api/orders/all').then(r => r.data),
   listActive: () => api.get('/api/orders/active').then(r => r.data),
   listMine: () => api.get('/api/orders/mine').then(r => r.data),
+  history: (params: any) => api.get('/api/orders/history', { params }).then(r => r.data),
   listToClaim: () => api.get('/api/orders/to-claim').then(r => r.data),
   get: (id: number) => api.get(`/api/orders/${id}`).then(r => r.data),
   create: (data: any) => api.post('/api/orders/', data).then(r => r.data),

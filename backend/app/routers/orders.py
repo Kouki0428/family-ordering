@@ -282,6 +282,63 @@ def list_to_claim(
     return result
 
 
+@router.get("/history")
+def order_history(
+    user_id: Optional[int] = None,
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+    date: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """已完成菜品历史 + 格子图数据。按用餐人/年/月/日筛选。"""
+    now = datetime.utcnow()
+    users = db.query(User).order_by(User.id).all()
+    user_names = {u.id: u.username for u in users}
+
+    days: dict = {}
+    records: list = []
+    for order in db.query(Order).all():
+        for item in _normalize_items(order):
+            if item.get("zone") != ZONE_DONE:
+                continue
+            # 用餐人筛选
+            eater_id = item.get("assignee_id")
+            if user_id is not None and eater_id != user_id:
+                continue
+            # 完成时间
+            done = _done_at(item, order)
+            if not done:
+                continue
+            done = done.replace(tzinfo=None) if done.tzinfo else done
+            if year and done.year != year:
+                continue
+            if month and done.month != month:
+                continue
+            if date and done.strftime("%Y-%m-%d") != date:
+                continue
+            day = done.strftime("%Y-%m-%d")
+            days[day] = days.get(day, 0) + 1
+            made_by = item.get("made_by") or item.get("done_by")
+            records.append({
+                "date": day,
+                "time": done.strftime("%H:%M"),
+                "order_id": order.id,
+                "name": item.get("name", ""),
+                "quantity": item.get("quantity", 1),
+                "eater": user_names.get(eater_id, "全体") if eater_id else "全体",
+                "eater_id": eater_id,
+                "cook": user_names.get(made_by, "") if made_by else "",
+            })
+    records.sort(key=lambda r: (r["date"], r["time"]), reverse=True)
+    return {
+        "days": days,
+        "records": records,
+        "users": [{"id": u.id, "name": u.username} for u in users],
+        "year": year or now.year,
+    }
+
+
 @router.get("/{order_id}", response_model=OrderOut)
 def get_order(
     order_id: int,

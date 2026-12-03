@@ -9,6 +9,8 @@ let heartbeatTimer: any = null
 // 全局连接状态
 export const wsConnected = ref(false)
 export const wsMessage = ref<any>(null)
+// 在线用户 id 列表
+export const onlineUsers = ref<number[]>([])
 
 // 消息回调列表
 const messageCallbacks: Array<(data: any) => void> = []
@@ -23,7 +25,9 @@ export function initWebSocket() {
 
   const nativeWs = (window as any).__APP_WS_URL__ as string | undefined
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  ws = new WebSocket(nativeWs || `${protocol}//${window.location.host}/ws`)
+  const token = localStorage.getItem('token') || ''
+  const baseUrl = nativeWs || `${protocol}//${window.location.host}/ws`
+  ws = new WebSocket(token ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}` : baseUrl)
 
   ws.onopen = () => {
     wsConnected.value = true
@@ -38,7 +42,10 @@ export function initWebSocket() {
     try {
       const data = JSON.parse(event.data)
       wsMessage.value = data
-      
+      if (data.type === 'online_users' && Array.isArray(data.data?.users)) {
+        onlineUsers.value = data.data.users
+      }
+
       // 通知所有回调
       messageCallbacks.forEach(callback => {
         try {

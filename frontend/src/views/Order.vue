@@ -1,6 +1,28 @@
 <template>
   <div class="glass-page">
     <div class="glass-shell">
+      <!-- 顶部胶囊栏：左=通知设置，右=在线状态 -->
+      <div class="top-capsules">
+        <button class="top-capsule glass glass-lip" @click="router.push({ path: '/profile', query: { tab: 'notify' } })">
+          <span class="cap-emoji">🔔</span>
+          <span>通知设置</span>
+        </button>
+        <el-popover placement="bottom-end" :width="200" trigger="click">
+          <template #reference>
+            <button class="top-capsule glass glass-lip">
+              <span class="online-dot" :class="{ on: onlineUsers.length > 0 }" />
+              <span>在线 {{ onlineUsers.length }} 人</span>
+            </button>
+          </template>
+          <div class="online-list">
+            <div v-for="m in onlineMembers" :key="m.id" class="online-member">
+              <span class="online-dot on" /><span>{{ m.name }}</span>
+            </div>
+            <div v-if="!onlineMembers.length" class="empty">暂无成员在线</div>
+          </div>
+        </el-popover>
+      </div>
+
       <!-- 待我认领 -->
       <div v-if="toClaimCount" class="claim-banner glass glass-lip" @click="showClaim = true">
         <span class="claim-icon">✋</span>
@@ -179,7 +201,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { menuApi, orderApi, usersApi } from '../api'
-import { useWebSocket, showNotification } from '../composables/useWebSocket'
+import { useWebSocket, showNotification, onlineUsers } from '../composables/useWebSocket'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 import DateTimeSheet from '../components/DateTimeSheet.vue'
@@ -253,6 +275,7 @@ const toClaimItems = computed(() => {
   return out
 })
 const toClaimCount = computed(() => toClaimItems.value.length)
+const onlineMembers = computed(() => members.value.filter((m: any) => onlineUsers.value.includes(m.id)))
 
 const loadMenus = async () => {
   try {
@@ -454,4 +477,13 @@ onUnmounted(() => {
 .claim-list { display: grid; gap: var(--spacing-12); }
 .claim-card { padding: var(--spacing-16); border-radius: var(--r-md); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.06); }
 .claim-card p { margin: 6px 0 var(--spacing-12); font-size: var(--text-label); color: var(--ink-soft); }
+/* 顶部胶囊栏 */
+.top-capsules { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-12); margin-bottom: var(--spacing-16); }
+.top-capsule { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: var(--radius-buttons-and-navigation); border: 1px solid var(--glass-hi); background: var(--color-glass-mist); color: var(--ink); font-size: var(--text-label); cursor: pointer; transition: transform .15s; }
+.top-capsule:active { transform: scale(.97); }
+.cap-emoji { font-size: 14px; }
+.online-dot { width: 8px; height: 8px; border-radius: 50%; background: #B7C0BE; display: inline-block; }
+.online-dot.on { background: #35B37E; box-shadow: 0 0 0 3px rgba(53,179,126,.15); }
+.online-list { display: grid; gap: 8px; }
+.online-member { display: flex; align-items: center; gap: 8px; font-size: var(--text-body); }
 </style>

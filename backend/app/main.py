@@ -78,8 +78,19 @@ def health():
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-    """WebSocket 端点：客户端连接后实时接收订单推送"""
-    await manager.connect(websocket)
+    """WebSocket 端点：客户端连接后实时接收订单推送 + 在线状态"""
+    from app.auth import decode_access_token
+
+    user_id = None
+    token = websocket.query_params.get("token")
+    if token:
+        try:
+            user_id = decode_access_token(token).get("id")
+        except Exception:
+            user_id = None
+
+    await manager.connect(websocket, user_id)
+    await manager.broadcast_online()
     try:
         while True:
             data = await websocket.receive_text()
@@ -87,8 +98,10 @@ async def websocket_endpoint(websocket: WebSocket):
                 await websocket.send_text("pong")
     except WebSocketDisconnect:
         manager.disconnect(websocket)
+        await manager.broadcast_online()
     except Exception:
         manager.disconnect(websocket)
+        await manager.broadcast_online()
 
 
 # 提供前端静态文件（如果存在）

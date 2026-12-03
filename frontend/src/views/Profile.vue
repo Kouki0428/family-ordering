@@ -64,6 +64,73 @@
         </div>
       </div>
 
+      <!-- 订单历史（格子图） -->
+      <div v-else-if="activeTab === 'archive'" class="archive-page">
+        <div class="panel glass glass-lip">
+          <div class="panel-head">
+            <h2 class="panel-title">订单历史 <span class="hint">已完成菜品 · 共 {{ archiveTotal }} 道</span></h2>
+          </div>
+          <div class="archive-filters">
+            <div class="filter-row">
+              <label>人员</label>
+              <el-select v-model="archiveUser" clearable placeholder="全部成员" style="width: 160px" @change="loadArchive">
+                <el-option v-for="u in archiveUsers" :key="u.id" :label="u.name" :value="u.id" />
+              </el-select>
+            </div>
+            <div class="filter-row">
+              <label>年份</label>
+              <el-select v-model="archiveYear" style="width: 110px" @change="loadArchive">
+                <el-option v-for="y in yearOptions" :key="y" :label="`${y} 年`" :value="y" />
+              </el-select>
+            </div>
+            <div class="filter-row">
+              <label>月份</label>
+              <el-select v-model="archiveMonth" clearable placeholder="全年" style="width: 110px" @change="loadArchive">
+                <el-option v-for="m in 12" :key="m" :label="`${m} 月`" :value="m" />
+              </el-select>
+            </div>
+            <div class="filter-row">
+              <label>日期</label>
+              <el-date-picker v-model="archiveDate" type="date" value-format="YYYY-MM-DD" placeholder="全天" style="width: 160px" @change="loadArchive" />
+            </div>
+          </div>
+
+          <!-- GitHub 风格格子图 -->
+          <div class="heatmap-wrap">
+            <div class="heatmap-months">
+              <span v-for="(label, i) in monthLabels" :key="i" :style="{ gridColumn: `${i + 1} / span ${monthSpans[i] || 1}` }">{{ label }}</span>
+            </div>
+            <div class="heatmap-body">
+              <div class="heatmap-weekdays"><span>一</span><span>三</span><span>五</span></div>
+              <div class="heatmap-grid">
+                <div v-for="cell in heatmapCells" :key="cell.date" class="heatmap-cell" :class="`level-${cell.level}`" :title="`${cell.date} · ${cell.count} 道菜`" @click="pickDate(cell.date)">
+                  <span v-if="cell.count" class="cell-count">{{ cell.count }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="heatmap-legend">
+              <span>少</span>
+              <i v-for="n in 5" :key="n" class="heatmap-cell" :class="`level-${n - 1}`" />
+              <span>多</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel glass glass-lip">
+          <h2 class="panel-title">完成记录 <span class="hint">{{ archiveRecords.length }} 条</span></h2>
+          <div v-if="!archiveRecords.length" class="empty">没有符合条件的记录</div>
+          <div v-else class="archive-list">
+            <div v-for="(r, i) in archiveRecords" :key="i" class="archive-record">
+              <span class="chip warm">{{ r.date }} {{ r.time }}</span>
+              <strong>{{ r.name }} × {{ r.quantity }}</strong>
+              <span class="chip">用餐人 {{ r.eater }}</span>
+              <span class="chip" v-if="r.cook">掌勺 {{ r.cook }}</span>
+              <span class="order-id">#{{ r.order_id }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- 通知 -->
       <div v-else class="notify-page">
         <!-- 系统通知 -->
@@ -135,7 +202,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { authApi, orderApi, settingsApi } from '../api'
 import { useWebSocket } from '../composables/useWebSocket'
@@ -144,6 +211,7 @@ import LiquidCapsule from '../components/LiquidCapsule.vue'
 import { isNativeApp, openNativeSettings } from '../utils/native'
 
 const router = useRouter()
+const route = useRoute()
 const { onMessage } = useWebSocket()
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
 const isAdmin = computed(() => !!user.value.is_admin)
@@ -152,9 +220,10 @@ const orders = ref<any[]>([])
 const tabOptions = [
   { value: 'account', label: '账户信息' },
   { value: 'history', label: '历史报餐' },
+  { value: 'archive', label: '订单历史' },
   { value: 'notify', label: '通知' },
 ]
-const activeTab = ref('account')
+const activeTab = ref((route.query.tab as string) || 'account')
 
 const activeFilter = ref('全部')
 const usernameDialog = ref(false)
@@ -165,6 +234,58 @@ const newPassword = ref('')
 const confirmPassword = ref('')
 const filters = ['全部', '进行中', '已完成', '已取消']
 const filterOptions = filters.map(f => ({ value: f, label: f }))
+
+// 订单历史（格子图）
+const archiveUser = ref<number | null>(null)
+const archiveYear = ref(new Date().getFullYear())
+const archiveMonth = ref<number | null>(null)
+const archiveDate = ref<string>('')
+const archiveUsers = ref<{ id: number; name: string }[]>([])
+const archiveDays = ref<Record<string, number>>({})
+const archiveRecords = ref<any[]>([])
+const archiveTotal = computed(() => Object.values(archiveDays.value).reduce((a, b) => a + b, 0))
+const yearOptions = computed(() => {
+  const y = new Date().getFullYear()
+  return Array.from({ length: 6 }, (_, i) => y - i)
+})
+
+// 生成全年格子（按周列、周一起始），与 GitHub 贡献图一致
+const heatmapCells = computed(() => {
+  const year = archiveYear.value
+  const start = new Date(year, 0, 1)
+  // 调整到所在周周一
+  const day = (start.getDay() + 6) % 7
+  start.setDate(start.getDate() - day)
+  const cells: { date: string; count: number; level: number }[] = []
+  const cur = new Date(start)
+  // 生成到年末所在周周日
+  const end = new Date(year, 11, 31)
+  const endDay = (end.getDay() + 6) % 7
+  end.setDate(end.getDate() + (6 - endDay))
+  while (cur <= end) {
+    const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`
+    const count = archiveDays.value[iso] || 0
+    cells.push({ date: iso, count, level: count === 0 ? 0 : Math.min(4, Math.ceil(count / 2)) })
+    cur.setDate(cur.getDate() + 1)
+  }
+  return cells
+})
+const monthLabels = computed(() => ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'])
+const monthSpans = computed(() => Array(12).fill(4.4))  // 约 52 周 / 12 月
+
+const loadArchive = async () => {
+  try {
+    const params: any = { year: archiveYear.value }
+    if (archiveUser.value !== null) params.user_id = archiveUser.value
+    if (archiveMonth.value) params.month = archiveMonth.value
+    if (archiveDate.value) params.date = archiveDate.value
+    const r = await orderApi.history(params)
+    archiveDays.value = r.days || {}
+    archiveRecords.value = r.records || []
+    if (r.users) archiveUsers.value = r.users
+  } catch { /* ignore */ }
+}
+const pickDate = (d: string) => { archiveDate.value = archiveDate.value === d ? '' : d; loadArchive() }
 
 const notifyTypeOptions = [
   { value: 'order_created', label: '新报餐' },
@@ -254,7 +375,7 @@ const logout = () => { localStorage.removeItem('token'); localStorage.removeItem
 
 let removeCallback: (() => void) | null = null
 onMounted(() => {
-  loadOrders(); loadNotify()
+  loadOrders(); loadNotify(); loadArchive()
   removeCallback = onMessage((data) => {
     if (['order_created', 'item_zone_changed', 'order_status_changed', 'order_cancelled', 'order_deleted'].includes(data.type)) loadOrders()
   })
@@ -292,4 +413,27 @@ onUnmounted(() => { if (removeCallback) removeCallback() })
 .notify-types { display: flex; flex-wrap: wrap; gap: var(--spacing-12); }
 .notify-actions { margin-top: var(--spacing-16); }
 .tip { margin: var(--spacing-16) 0 0; padding: 10px var(--spacing-12); font-size: var(--text-label); color: var(--ink-soft); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.08); border-radius: var(--r-sm); }
+/* 订单历史格子图 */
+.archive-page { display: grid; gap: var(--spacing-16); }
+.archive-filters { display: flex; flex-wrap: wrap; gap: var(--spacing-16); margin-top: var(--spacing-16); }
+.filter-row { display: flex; align-items: center; gap: var(--spacing-8); }
+.filter-row label { font-size: var(--text-label); color: var(--ink-soft); }
+.heatmap-wrap { margin-top: var(--spacing-24); overflow-x: auto; }
+.heatmap-months { display: grid; grid-template-columns: repeat(12, 1fr); font-size: 11px; color: var(--ink-faint); margin-bottom: 6px; padding-left: 24px; }
+.heatmap-body { display: flex; gap: 6px; }
+.heatmap-weekdays { display: flex; flex-direction: column; justify-content: space-between; width: 18px; font-size: 10px; color: var(--ink-faint); padding: 2px 0; }
+.heatmap-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 11px); gap: 3px; }
+.heatmap-cell { width: 11px; height: 11px; border-radius: 2px; background: rgba(37,65,74,0.08); position: relative; cursor: pointer; }
+.heatmap-cell.level-0 { background: rgba(37,65,74,0.07); }
+.heatmap-cell.level-1 { background: rgba(92,140,134,0.35); }
+.heatmap-cell.level-2 { background: rgba(92,140,134,0.55); }
+.heatmap-cell.level-3 { background: rgba(92,140,134,0.78); }
+.heatmap-cell.level-4 { background: rgba(63,110,104,0.95); }
+.heatmap-cell .cell-count { display: none; }
+.heatmap-legend { display: flex; align-items: center; gap: 4px; justify-content: flex-end; margin-top: 8px; font-size: 10px; color: var(--ink-faint); }
+.heatmap-legend .heatmap-cell { cursor: default; }
+.archive-list { display: grid; gap: 8px; margin-top: var(--spacing-16); }
+.archive-record { display: flex; align-items: center; gap: var(--spacing-8); flex-wrap: wrap; padding: 10px var(--spacing-12); border-radius: var(--r-sm); background: var(--color-glass-mist); font-size: var(--text-body); }
+.archive-record strong { font-weight: var(--font-weight-medium); }
+.archive-record .order-id { margin-left: auto; font-size: var(--text-label); color: var(--ink-faint); }
 </style>
