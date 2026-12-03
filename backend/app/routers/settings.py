@@ -11,6 +11,7 @@ from app.auth import get_current_user
 from app.database import get_db
 from app.mail import get_config, save_config
 from app.models import User
+from app.routers.sync import bump
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -58,6 +59,8 @@ def update_mail_config(data: MailConfigIn, db: Session = Depends(get_db), curren
     if not payload["password"]:
         payload["password"] = cfg.get("password", "")
     payload["fallback_to"] = cfg.get("fallback_to", [])
+    # save_config 内部会 commit，bump 放在它之前，随同一事务提交
+    bump(db, "settings")
     saved = save_config(db, payload)
     return {**saved, "password": "", "password_set": True}
 

@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.database import init_db
 from app.websocket import manager
-from app.routers import menus, orders, auth, users, uploads, settings
+from app.routers import menus, orders, auth, users, uploads, settings, sync
 
 
 async def _auto_sweep_loop():
@@ -62,6 +62,7 @@ app.include_router(menus.router)
 app.include_router(orders.router)
 app.include_router(uploads.router)
 app.include_router(settings.router)
+app.include_router(sync.router)
 
 
 @app.get("/")

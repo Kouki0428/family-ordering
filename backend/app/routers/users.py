@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.auth import get_current_admin, get_current_user
 from app.database import get_db
 from app.models import User
+from app.routers.sync import bump
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
@@ -75,6 +76,7 @@ def update_user(
     if update.is_admin is not None:
         user.is_admin = update.is_admin
 
+    bump(db, "users")
     db.commit()
     db.refresh(user)
     return _to_response(user)
@@ -100,5 +102,6 @@ def delete_user(
             raise HTTPException(status_code=400, detail="至少保留一名管理员")
 
     db.delete(user)
+    bump(db, "users")
     db.commit()
     return {"message": "已删除"}

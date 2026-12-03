@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.auth import get_current_user
 from app.database import get_db
 from app.models import Menu, User
+from app.routers.sync import bump
 
 router = APIRouter(prefix="/api/menus", tags=["menus"])
 
@@ -89,6 +90,7 @@ def create_menu(
         is_available=1 if menu.is_available else 0,
     )
     db.add(db_menu)
+    bump(db, "menus")
     db.commit()
     db.refresh(db_menu)
     return db_menu
@@ -115,6 +117,7 @@ def update_menu(
             value = 1 if value else 0
         setattr(db_menu, field, value)
 
+    bump(db, "menus")
     db.commit()
     db.refresh(db_menu)
     return db_menu
@@ -131,5 +134,6 @@ def delete_menu(
     if not db_menu:
         raise HTTPException(status_code=404, detail="菜单不存在")
     db.delete(db_menu)
+    bump(db, "menus")
     db.commit()
     return {"message": "已删除"}

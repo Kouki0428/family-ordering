@@ -12,6 +12,7 @@ from app.auth import get_current_user
 from app.database import get_db
 from app.mail import send_notification
 from app.models import Menu, Order, User
+from app.routers.sync import bump
 from app.websocket import manager
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
@@ -409,6 +410,7 @@ async def create_order(
         note=order.note or "",
     )
     db.add(db_order)
+    bump(db, "orders")
     db.commit()
     db.refresh(db_order)
 
@@ -486,6 +488,8 @@ async def update_item_zone(
     order.items = items
     order.status = _derive_status(items)
     flag_modified(order, "items")
+    # 菜品完成会影响订单历史格子图；其余流转只影响订单状态
+    bump(db, "orders", "history") if update.zone == ZONE_DONE else bump(db, "orders")
     db.commit()
     db.refresh(order)
 
@@ -541,6 +545,7 @@ async def rate_item(
     }
     order.items = items
     flag_modified(order, "items")
+    bump(db, "orders")
     db.commit()
     db.refresh(order)
 
@@ -594,6 +599,7 @@ async def update_order_status(
     order.items = items
     order.status = _derive_status(items)
     flag_modified(order, "items")
+    bump(db, "orders", "history") if target == ZONE_DONE else bump(db, "orders")
     db.commit()
     db.refresh(order)
 
@@ -613,7 +619,11 @@ async def delete_order(
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
+    had_done = any(
+        i.get("zone") == ZONE_DONE for i in _normalize_items(order)
+    )
     db.delete(order)
+    bump(db, "orders", "history") if had_done else bump(db, "orders")
     db.commit()
 
     await manager.broadcast({
@@ -640,6 +650,7 @@ async def cancel_order(
         raise HTTPException(status_code=400, detail="订单已完成，不能取消")
 
     order.cancelled = True
+    bump(db, "orders")
     db.commit()
     db.refresh(order)
 
@@ -695,6 +706,7 @@ def sweep_expired_items() -> dict:
             items = _normalize_items(order)
             meal_dt = _meal_datetime(order)
             changed = False
+            made_done = False
             for item in items:
                 zone = item.get("zone")
                 if zone in (ZONE_CLAIM, ZONE_COOK):
@@ -716,10 +728,13 @@ def sweep_expired_items() -> dict:
                         item["auto_done"] = True
                         done += 1
                         changed = True
+                        made_done = True
             if changed:
                 order.items = items
                 order.status = _derive_status(items)
                 flag_modified(order, "items")
+                # 自动取消/完成同样要递增版本，否则离线端永远不会更新
+                bump(db, "history", "orders") if made_done else bump(db, "orders")
                 db.commit()
         return {"cancelled": cancelled, "done": done}
     except Exception as e:

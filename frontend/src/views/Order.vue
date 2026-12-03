@@ -12,7 +12,7 @@
             </button>
           </template>
           <div class="online-list">
-            <div v-if="!nasReachable" class="empty">当前离线，正在显示缓存数据</div>
+            <div v-if="!nasReachable" class="empty">当前离线，正在显示缓存数据<span v-if="syncAtLabel"> · 更新于 {{ syncAtLabel }}</span></div>
             <div v-for="m in onlineMembers" :key="m.id" class="online-member">
               <span class="online-dot on" /><span>{{ m.name }}</span>
             </div>
@@ -195,9 +195,10 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { menuApi, orderApi, usersApi, offlineSnapshot, offlineSave, offlineMenusForMeal, offlineMergeMenus, reportError } from '../api'
+import { menuApi, orderApi, usersApi, offlineSnapshot, offlineSave, offlineMenusForMeal, offlineMergeMenus, offlineGetSyncAt, reportError } from '../api'
 import { useWebSocket, showNotification, onlineUsers, wsConnected } from '../composables/useWebSocket'
 import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
+import { lastSyncAt } from '../composables/useSync'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
 import LiquidCapsule from '../components/LiquidCapsule.vue'
 import DateTimeSheet from '../components/DateTimeSheet.vue'
@@ -209,6 +210,16 @@ const router = useRouter()
 const confirmRef = ref<InstanceType<typeof GlassConfirm> | null>(null)
 const { onMessage } = useWebSocket()
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
+
+// 离线卡片展示缓存最近更新时间（原生持久化）
+const syncAtLabel = ref('')
+const refreshSyncLabel = () => {
+  const raw = offlineGetSyncAt()
+  if (!raw) { syncAtLabel.value = ''; return }
+  const d = new Date(raw)
+  syncAtLabel.value = isNaN(d.getTime()) ? '' : `${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+}
+watch(lastSyncAt, () => refreshSyncLabel())
 
 const menus = ref<any[]>([])
 const members = ref<any[]>([])
@@ -409,6 +420,7 @@ let removeCallback: (() => void) | null = null
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 onMounted(async () => {
   hydrateAllFromCache()
+  refreshSyncLabel()
   window.addEventListener('offline', handleOffline)
   startConnectivityCheck()
   loadMenus(); loadMine(); loadToClaim()

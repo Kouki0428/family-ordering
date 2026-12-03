@@ -13,14 +13,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import MobileTabbar from './components/MobileTabbar.vue'
 import NotificationBell from './components/NotificationBell.vue'
 import { pullNativeUnread } from './composables/useWebSocket'
+import { syncAll } from './composables/useSync'
 
-// 启动时拉取 APK 后台期间缓存的未读消息
-onMounted(() => pullNativeUnread())
+// 启动时拉取 APK 后台期间缓存的未读消息；后台比对版本增量同步（不阻塞首屏）
+const onVisible = () => {
+  if (document.visibilityState === 'visible') {
+    pullNativeUnread()
+    void syncAll()
+  }
+}
+onMounted(() => {
+  onVisible()
+  document.addEventListener('visibilitychange', onVisible)
+})
+onUnmounted(() => document.removeEventListener('visibilitychange', onVisible))
 
 const route = useRoute()
 const showDock = computed(() => route.path !== '/login')

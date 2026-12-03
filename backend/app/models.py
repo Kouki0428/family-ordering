@@ -28,6 +28,15 @@ class Setting(Base):
     value = Column(JSON, nullable=False)
 
 
+class SyncState(Base):
+    """资源版本号：写操作 +1，客户端比对后决定是否需要重新拉取"""
+    __tablename__ = "sync_state"
+
+    key = Column(String(40), primary_key=True)
+    version = Column(Integer, nullable=False, default=0)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class Menu(Base):
     """菜单表"""
     __tablename__ = "menus"

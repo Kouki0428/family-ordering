@@ -87,6 +87,9 @@ api.interceptors.response.use(
         const data = JSON.stringify(response.data)
         storeSet(cacheKey(cfg), data)
         storeSet(cachePathKey(cfg), data)
+        // 任何 GET 成功都刷新缓存时间，离线卡片据此显示数据新鲜度
+        // 同步接口本身不算业务数据，避免"什么都没更新却显示刚更新"
+        if (!cfg.url.includes('/sync/')) storeSet(SYNC_AT_KEY, new Date().toISOString())
       } catch { /* 容量满则忽略 */ }
     }
     return response
@@ -201,6 +204,11 @@ export const usersApi = {
   delete: (id: number) => api.delete(`/api/users/${id}`).then(r => r.data),
 }
 
+// 同步版本号
+export const syncApi = {
+  state: () => api.get('/api/sync/state').then(r => r.data as Record<string, number>),
+}
+
 // 设置相关
 export const settingsApi = {
   getMail: () => api.get('/api/settings/mail').then(r => r.data),
@@ -250,6 +258,21 @@ export function offlineAllMenus() {
     return null
   }
 }
+
+// ---- 同步版本号：本地存服务端各资源版本，比对后才拉数据 ----
+const V_PREFIX = 'offline:ver:'
+export const offlineGetVersion = (key: string): number => {
+  const raw = storeGet(V_PREFIX + key)
+  const n = raw == null ? 0 : Number(raw)
+  return Number.isFinite(n) ? n : 0
+}
+export const offlineSetVersion = (key: string, v: number) => {
+  storeSet(V_PREFIX + key, String(v))
+}
+/** 缓存最近一次成功同步的时间（离线卡片展示用） */
+export const SYNC_AT_KEY = 'offline:sync:at'
+export const offlineGetSyncAt = (): string | null => storeGet(SYNC_AT_KEY)
+export const offlineSetSyncAt = (iso: string) => storeSet(SYNC_AT_KEY, iso)
 
 /** 从全量缓存取某个餐段的可售菜品；无缓存时返回 null 让调用方回退接口快照 */
 export function offlineMenusForMeal(mealType?: string) {

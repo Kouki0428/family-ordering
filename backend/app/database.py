@@ -111,11 +111,22 @@ def _migrate_order_items():
                 )
 
 
+def _seed_sync_state():
+    """初始化同步版本号：INSERT OR IGNORE 幂等，不覆盖已有版本"""
+    with engine.begin() as conn:
+        for key in ("menus", "orders", "history", "users", "settings"):
+            conn.execute(
+                text("INSERT OR IGNORE INTO sync_state (key, version) VALUES (:k, 0)"),
+                {"k": key},
+            )
+
+
 def init_db():
     """初始化数据库表结构"""
-    from app.models import Menu, Order, Setting, User  # noqa: F401
+    from app.models import Menu, Order, Setting, SyncState, User  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
     _migrate_orders_table()
     _migrate_users_table()
     _migrate_order_items()
+    _seed_sync_state()
