@@ -176,11 +176,21 @@ function applyThumbStyle() {
   // StyleKit 体积守恒：沿运动方向拉长，垂直方向按 1/√ 压缩
   const sx = (widthS.value / rawWidth) * (1 + stretch.value)
   const sy = 1 / Math.sqrt(1 + stretch.value)
+  // 拉伸后的实际尺寸；把滑块钳制在容器内容范围内，避免弹簧过冲/拖拽越界时超出底框
+  const realW = rawWidth * sx
+  const realH = heightS.value * sy
+  const railW = rail.value?.clientWidth ?? 0
+  const railH = rail.value?.clientHeight ?? 0
+  // 钳制到容器物理边界（留 1px 余量防亚像素溢出）
+  const minX = 0, maxX = Math.max(0, railW - realW - 1)
+  const minY = 0, maxY = Math.max(0, railH - realH - 1)
+  const left = clamp(pos.value - realW / 2, Math.min(minX, maxX), Math.max(minX, maxX))
+  const top = clamp(posY.value, Math.min(minY, maxY), Math.max(minY, maxY))
   thumbStyle.value = {
     width: `${rawWidth}px`,
     height: `${heightS.value.toFixed(2)}px`,
-    top: `${posY.value.toFixed(2)}px`,
-    transform: `translateX(${(pos.value - rawWidth / 2).toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`,
+    top: `${top.toFixed(2)}px`,
+    transform: `translateX(${(left + realW / 2 - rawWidth / 2).toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`,
     '--fluid-press': press.value.toFixed(3),
   }
 }
