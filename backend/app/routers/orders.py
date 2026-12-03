@@ -465,6 +465,28 @@ async def update_order_status(
     return _serialize_order(order, _order_username(db, order))
 
 
+@router.delete("/{order_id}")
+async def delete_order(
+    order_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """物理删除订单（仅管理员）。用于管理页清理历史/错误订单。"""
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="只有管理员可以删除订单")
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    db.delete(order)
+    db.commit()
+
+    await manager.broadcast({
+        "type": "order_deleted",
+        "data": {"order_id": order_id},
+    })
+    return {"ok": True, "id": order_id}
+
+
 @router.post("/{order_id}/cancel", response_model=OrderOut)
 async def cancel_order(
     order_id: int,

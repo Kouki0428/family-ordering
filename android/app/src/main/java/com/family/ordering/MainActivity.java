@@ -67,13 +67,9 @@ public final class MainActivity extends AppCompatActivity {
         requestNotificationPermission();
         startPushService();
         checkBatteryOptimization();
-        UpdateManager.check(this, (changed, message) -> {
-            Log.i("FamilyOrderUpdate", message);
-            if (changed) {
-                Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
-                loadLocalPage();
-            }
-        });
+        // 静默更新：后台下载/校验/切换，不弹提示也不打断当前页面；
+        // 新资源在下次启动（或下次手动刷新）时自动生效。
+        UpdateManager.check(this, (changed, message) -> Log.i("FamilyOrderUpdate", message));
     }
 
     private void loadLocalPage() {
@@ -97,6 +93,28 @@ public final class MainActivity extends AppCompatActivity {
         else startService(intent);
     }
 
+    private void openBatterySettings() {
+        // 先尝试系统「忽略电池优化」请求页；部分机型会拦截该 intent，
+        // 兜底跳转到本应用详情页，让用户手动关掉电池优化。
+        boolean opened = false;
+        try {
+            Intent request = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            request.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(request);
+            opened = true;
+        } catch (Exception ignored) {
+        }
+        if (!opened) {
+            try {
+                Intent detail = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                detail.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(detail);
+            } catch (Exception e) {
+                Toast.makeText(this, "请在系统设置中找到「家庭点餐」并关闭电池优化", Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
     private void checkBatteryOptimization() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
         android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
@@ -104,15 +122,7 @@ public final class MainActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("让消息后台可达")
                 .setMessage("为了保证锁屏后也能秒级收到报餐和评价，请允许本应用忽略电池优化。")
-                .setPositiveButton("去设置", (d, w) -> {
-                    try {
-                        Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                        intent.setData(Uri.parse("package:" + getPackageName()));
-                        startActivity(intent);
-                    } catch (Exception e) {
-                        Toast.makeText(this, "请在系统设置中手动关闭电池优化", Toast.LENGTH_LONG).show();
-                    }
-                })
+                .setPositiveButton("去设置", (d, w) -> openBatterySettings())
                 .setNegativeButton("以后再说", null)
                 .show();
     }

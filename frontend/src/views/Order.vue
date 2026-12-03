@@ -101,16 +101,29 @@
           <div class="cart-line-top">
             <div><strong>{{ item.name }}</strong> <span class="qty">× {{ item.quantity }}</span></div>
             <div class="qty-ctrl">
-              <el-button size="small" circle @click="decCart(i)">−</el-button>
-              <el-button size="small" circle type="primary" @click="item.quantity++">+</el-button>
+              <button class="qty-round" type="button" aria-label="减少" @click="decCart(i)">−</button>
+              <span class="qty-num">{{ item.quantity }}</span>
+              <button class="qty-round primary" type="button" aria-label="增加" @click="item.quantity++">+</button>
             </div>
           </div>
           <div class="assignee-row">
-            <span>给谁吃</span>
-            <el-select v-model="item.assignee_id" size="small" style="flex: 1">
-              <el-option label="全体" :value="null" />
-              <el-option v-for="u in members" :key="u.id" :label="u.id === user.id ? `${u.username}（我）` : u.username" :value="u.id" />
-            </el-select>
+            <span class="assignee-label">给谁吃</span>
+            <div class="assignee-chips">
+              <button
+                type="button"
+                class="assignee-chip"
+                :class="{ selected: item.assignee_id === null }"
+                @click="item.assignee_id = null"
+              >全体</button>
+              <button
+                v-for="u in members"
+                :key="u.id"
+                type="button"
+                class="assignee-chip"
+                :class="{ selected: item.assignee_id === u.id }"
+                @click="item.assignee_id = u.id"
+              >{{ u.id === user.id ? '我' : u.username }}</button>
+            </div>
           </div>
         </div>
       </div>
@@ -289,7 +302,7 @@ onMounted(async () => {
   loadMenus(); loadMine(); loadToClaim()
   try { members.value = await usersApi.listSimple() } catch { /* 忽略 */ }
   removeCallback = onMessage((data) => {
-    if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'item_rated') {
+    if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'order_deleted' || data.type === 'item_rated') {
       loadMine(); loadToClaim()
       if (data.type === 'order_created') showNotification('新报餐', `订单 #${data.data?.order?.id} 已提交`, 'warning')
       else if (data.type === 'order_cancelled') showNotification('订单取消', `订单 #${data.data?.order?.id} 已取消`, 'warning')
@@ -335,8 +348,36 @@ onUnmounted(() => {
 .cart-line { padding: var(--spacing-12) 0; border-bottom: 1px solid rgba(37,65,74,0.1); }
 .cart-line-top { display: flex; justify-content: space-between; align-items: center; }
 .qty { color: var(--color-focus); }
-.qty-ctrl { display: flex; gap: var(--spacing-8); }
-.assignee-row { display: flex; align-items: center; gap: var(--spacing-8); margin-top: 10px; font-size: var(--text-label); color: var(--ink-soft); }
+.qty-ctrl { display: flex; align-items: center; gap: var(--spacing-12); }
+.qty-ctrl .qty-round {
+  width: 40px; height: 40px; flex: 0 0 40px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid rgba(85,123,121,0.45);
+  background: rgba(255,255,255,0.7); color: var(--color-focus);
+  font-size: 22px; line-height: 1; cursor: pointer; padding: 0;
+  transition: transform 140ms ease, background 140ms ease;
+}
+.qty-ctrl .qty-round:active { transform: scale(.9); }
+.qty-ctrl .qty-round.primary {
+  background: var(--color-focus); color: #fff; border-color: var(--color-focus);
+}
+.qty-ctrl .qty-num { min-width: 24px; text-align: center; font-weight: var(--font-weight-semibold); font-size: var(--text-body); }
+.assignee-row { display: flex; flex-direction: column; align-items: stretch; gap: var(--spacing-8); margin-top: var(--spacing-12); font-size: var(--text-label); color: var(--ink-soft); }
+.assignee-label { color: var(--ink-faint); }
+.assignee-chips { display: flex; flex-wrap: wrap; gap: var(--spacing-8); }
+.assignee-chip {
+  padding: 8px 16px; min-height: 36px;
+  border-radius: var(--radius-buttons-and-navigation);
+  border: 1px solid rgba(85,123,121,0.3);
+  background: rgba(255,255,255,0.6); color: var(--ink-soft);
+  font: inherit; font-size: var(--text-label); cursor: pointer;
+  transition: transform 140ms ease, background 140ms ease, color 140ms ease;
+}
+.assignee-chip:active { transform: scale(.94); }
+.assignee-chip.selected {
+  background: var(--color-focus); color: #fff; border-color: var(--color-focus);
+  box-shadow: 0 4px 12px -4px rgba(85,123,121,0.5);
+}
 .cart-footer { position: sticky; bottom: 0; margin-top: var(--spacing-16); padding: var(--spacing-16) 0; display: flex; flex-direction: column; gap: 10px; background: var(--surface-solid-content); }
 .claim-list { display: grid; gap: var(--spacing-12); }
 .claim-card { padding: var(--spacing-16); border-radius: var(--r-md); background: var(--color-glass-mist); border: 1px solid rgba(37,65,74,0.06); }

@@ -139,7 +139,7 @@ let removeCallback: (() => void) | null = null
 onMounted(() => {
   loadOrders()
   removeCallback = onMessage((data) => {
-    if (['order_created', 'item_zone_changed', 'order_status_changed', 'order_cancelled'].includes(data.type)) loadOrders()
+    if (['order_created', 'item_zone_changed', 'order_status_changed', 'order_cancelled', 'order_deleted'].includes(data.type)) loadOrders()
   })
 })
 onUnmounted(() => { if (removeCallback) removeCallback() })

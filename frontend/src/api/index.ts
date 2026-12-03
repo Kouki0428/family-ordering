@@ -92,6 +92,7 @@ export const orderApi = {
   updateStatus: (id: number, status: string) =>
     api.put(`/api/orders/${id}/status`, { status }).then(r => r.data),
   cancel: (id: number) => api.post(`/api/orders/${id}/cancel`).then(r => r.data),
+  remove: (id: number) => api.delete(`/api/orders/${id}`).then(r => r.data),
 }
 
 // 用户管理相关

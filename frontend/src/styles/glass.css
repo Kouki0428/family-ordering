@@ -328,12 +328,17 @@ body::before {
 .capsule-rail {
   position: relative;
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--spacing-4);
   padding: var(--spacing-8);
   border-radius: var(--radius-buttons-and-navigation);
   isolation: isolate;
+  /* 选项再多也强制单行，超出时横向滚动，避免换行导致滑块错位 */
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.capsule-rail::-webkit-scrollbar { display: none; }
 .capsule-rail.capsule-block { display: flex; width: 100%; }
 
 /* dock：浅色液态玻璃——低填充让背景透出，SDF 折射在边缘弯折，细高光勾出厚度 */
@@ -415,6 +420,8 @@ body.el-popup-parent--hidden .glass-page .capsule-thumb {
 .capsule-item {
   position: relative;
   flex: 0 0 auto;
+  flex-shrink: 0;
+  white-space: nowrap;
   border: 0;
   cursor: pointer;
   padding: var(--spacing-12) var(--spacing-16);

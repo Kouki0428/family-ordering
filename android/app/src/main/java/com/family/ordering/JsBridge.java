@@ -62,12 +62,22 @@ public final class JsBridge {
                 PowerManager pm = (PowerManager) activity.getSystemService(Activity.POWER_SERVICE);
                 String pkg = activity.getPackageName();
                 if (pm != null && !pm.isIgnoringBatteryOptimizations(pkg)) {
+                    boolean opened = false;
                     try {
                         Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
                         intent.setData(Uri.parse("package:" + pkg));
                         activity.startActivity(intent);
-                    } catch (Exception e) {
-                        Toast.makeText(activity, "请在系统设置里关闭本应用的电池优化", Toast.LENGTH_LONG).show();
+                        opened = true;
+                    } catch (Exception ignored) {
+                    }
+                    if (!opened) {
+                        try {
+                            Intent detail = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                            detail.setData(Uri.parse("package:" + pkg));
+                            activity.startActivity(detail);
+                        } catch (Exception e) {
+                            Toast.makeText(activity, "请在系统设置里关闭本应用的电池优化", Toast.LENGTH_LONG).show();
+                        }
                     }
                 } else {
                     Toast.makeText(activity, "已加入电池优化白名单", Toast.LENGTH_SHORT).show();
