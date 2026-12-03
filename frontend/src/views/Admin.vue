@@ -145,11 +145,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { menuApi, orderApi, authApi, usersApi, settingsApi } from '../api'
+import { menuApi, orderApi, authApi, usersApi, settingsApi, offlineSnapshot, offlineSave } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
+import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
 
 const router = useRouter()
@@ -200,9 +201,39 @@ const filteredMenus = computed(() => menus.value.filter((m: any) => {
 }))
 const resetMenuFilters = () => { menuKeyword.value = ''; menuCategory.value = ''; menuMealType.value = ''; menuAvailable.value = '' }
 
-const loadMenus = async () => { try { menus.value = await menuApi.list(undefined, true) } catch { ElMessage.error('加载菜单失败') } }
-const loadOrders = async () => { try { orders.value = await orderApi.listAll() } catch { ElMessage.error('加载订单失败') } }
-const loadUsers = async () => { try { users.value = await usersApi.list() } catch { ElMessage.error('加载用户失败') } }
+const loadMenus = async () => {
+  const cached = offlineSnapshot('/api/menus/')
+  if (Array.isArray(cached)) menus.value = cached
+  try {
+    const list = await menuApi.list(undefined, true)
+    menus.value = list
+    offlineSave('/api/menus/', list)
+  } catch { markNasOffline(); /* 断网时保留缓存 */ }
+}
+const loadOrders = async () => {
+  const cached = offlineSnapshot('/api/orders/all')
+  if (Array.isArray(cached)) orders.value = cached
+  try {
+    const list = await orderApi.listAll()
+    orders.value = list
+    offlineSave('/api/orders/all', list)
+  } catch { markNasOffline(); /* 断网时保留缓存 */ }
+}
+const loadUsers = async () => {
+  const cached = offlineSnapshot('/api/users/')
+  if (Array.isArray(cached)) users.value = cached
+  try {
+    const list = await usersApi.list()
+    users.value = list
+    offlineSave('/api/users/', list)
+  } catch { markNasOffline(); /* 断网时保留缓存 */ }
+}
+watch(nasReachable, (ok) => {
+  if (ok) return
+  const m = offlineSnapshot('/api/menus/'); if (Array.isArray(m)) menus.value = m
+  const o = offlineSnapshot('/api/orders/all'); if (Array.isArray(o)) orders.value = o
+  const u = offlineSnapshot('/api/users/'); if (Array.isArray(u)) users.value = u
+})
 
 const openMenuDialog = (menu?: any) => {
   editingMenu.value = menu || null
@@ -256,6 +287,7 @@ const deleteUser = async (id: number) => {
 
 let removeCallback: (() => void) | null = null
 onMounted(() => {
+  startConnectivityCheck()
   loadMenus(); loadOrders(); loadUsers(); loadMail()
   removeCallback = onMessage((data) => {
     if (data.type === 'order_created' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'order_deleted') {
@@ -269,7 +301,7 @@ onMounted(() => {
     }
   })
 })
-onUnmounted(() => { if (removeCallback) removeCallback() })
+onUnmounted(() => { stopConnectivityCheck(); if (removeCallback) removeCallback() })
 </script>
 
 <style scoped>

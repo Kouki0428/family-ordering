@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { markNasOffline } from '../composables/useConnectivity'
+import { markNasOffline, nasReachable } from '../composables/useConnectivity'
 
 // Android APK 内由原生层注入；浏览器继续走同源 /api 代理
 const nativeBase = (window as any).__APP_API_BASE__ as string | undefined
@@ -8,8 +8,16 @@ const api = axios.create({
   timeout: 10000,
 })
 
-// 拦截器：自动添加 Token
+// 拦截器：NAS 不可达时拦截所有写操作，明确提示且不发请求
+const OFFLINE_WRITE_MESSAGE = '当前未连接到服务器，修改不成功'
 api.interceptors.request.use(config => {
+  const method = String(config?.method || '').toLowerCase()
+  if (method !== 'get' && !nasReachable.value) {
+    const err: any = new Error(OFFLINE_WRITE_MESSAGE)
+    err.offline = true
+    err.response = { status: 503, data: { detail: OFFLINE_WRITE_MESSAGE } }
+    return Promise.reject(err)
+  }
   const token = localStorage.getItem('token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`

@@ -61,11 +61,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { orderApi } from '../api'
+import { orderApi, offlineSnapshot, offlineSave } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
+import { nasReachable, startConnectivityCheck, stopConnectivityCheck, markNasOffline } from '../composables/useConnectivity'
 
 const router = useRouter()
 const { onMessage } = useWebSocket()
@@ -119,7 +120,21 @@ const zones = computed(() => [
   { key: '已完成', label: '已完成', icon: '✅', desc: '可以出餐', tone: '', empty: '还没完成', items: entries.value.filter(e => e.item.zone === '已完成') },
 ])
 
-const loadOrders = async () => { try { orders.value = await orderApi.listActive() } catch { ElMessage.error('加载后厨看板失败') } }
+const loadOrders = async () => {
+  const cached = offlineSnapshot('/api/orders/active')
+  if (Array.isArray(cached)) orders.value = cached
+  try {
+    const list = await orderApi.listActive()
+    orders.value = list
+    offlineSave('/api/orders/active', list)
+  } catch { markNasOffline(); /* 断网时保留缓存 */ }
+}
+watch(nasReachable, (ok) => {
+  if (!ok) {
+    const cached = offlineSnapshot('/api/orders/active')
+    if (Array.isArray(cached)) orders.value = cached
+  }
+})
 const act = async (entry: any, zone: string) => {
   try {
     await orderApi.updateItemZone(entry.order.id, entry.index, zone)
@@ -131,6 +146,7 @@ const act = async (entry: any, zone: string) => {
 let removeCallback: (() => void) | null = null
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
+  startConnectivityCheck()
   loadOrders()
   removeCallback = onMessage((data) => {
     if (data.type === 'order_created' || data.type === 'item_zone_changed' || data.type === 'order_status_changed' || data.type === 'order_cancelled' || data.type === 'order_deleted' || data.type === 'item_rated') {
@@ -147,9 +163,10 @@ onMounted(() => {
       }
     }
   })
-  refreshTimer = setInterval(loadOrders, 30000)
+  refreshTimer = setInterval(() => { if (nasReachable.value) loadOrders() }, 30000)
 })
 onUnmounted(() => {
+  stopConnectivityCheck()
   if (removeCallback) removeCallback()
   if (refreshTimer) clearInterval(refreshTimer)
 })

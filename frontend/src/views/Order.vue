@@ -368,7 +368,7 @@ const submitOrder = async () => {
     ElMessage.success('报餐已提交')
     cart.value = []; note.value = ''; cartVisible.value = false
     loadMine()
-  } catch { ElMessage.error('提交失败') }
+  } catch (e: any) { ElMessage.error(e.response?.data?.detail || '提交失败') }
 }
 const claim = async (entry: any) => {
   try {
