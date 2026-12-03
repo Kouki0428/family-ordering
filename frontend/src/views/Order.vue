@@ -59,7 +59,7 @@
         />
         <div class="menu-grid">
           <div v-for="menu in filteredMenus" :key="menu.id" class="dish" :class="{ 'dish-noimg': !resolveAssetUrl(menu.image_url) }" @click="openEdit(menu)">
-            <div v-if="resolveAssetUrl(menu.image_url)" class="dish-media"><img :src="resolveAssetUrl(menu.image_url)" :alt="menu.name" /></div>
+            <div v-if="resolveAssetUrl(menu.image_url)" class="dish-media"><img :src="resolveAssetUrl(menu.image_url)" :alt="menu.name" loading="lazy" decoding="async" /></div>
             <div class="dish-body">
               <h3 class="dish-name">{{ menu.name }}</h3>
               <p class="dish-meta">{{ menu.category }}<template v-if="menu.description"> · {{ menu.description }}</template></p>
@@ -449,8 +449,8 @@ onMounted(async () => {
     }
   })
   refreshTimer = setInterval(() => {
-    // 以能否连到 NAS 为准，不可达时不再发请求覆盖缓存数据
-    if (!nasReachable.value) return
+    // 后台不可见或 NAS 不可达时都不发请求，避免覆盖缓存与耗电
+    if (document.hidden || !nasReachable.value) return
     loadMine(); loadToClaim()
   }, 30000)
 })

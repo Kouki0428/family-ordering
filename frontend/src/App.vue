@@ -17,13 +17,17 @@ import { computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import MobileTabbar from './components/MobileTabbar.vue'
 import NotificationBell from './components/NotificationBell.vue'
-import { pullNativeUnread } from './composables/useWebSocket'
+import { pullNativeUnread, initWebSocket } from './composables/useWebSocket'
+import { checkNasReachable } from './composables/useConnectivity'
 import { syncAll } from './composables/useSync'
 
 // 启动时拉取 APK 后台期间缓存的未读消息；后台比对版本增量同步（不阻塞首屏）
 const onVisible = () => {
   if (document.visibilityState === 'visible') {
     pullNativeUnread()
+    // 后台轮询已在页面隐藏时暂停；回前台立即补一次探测与 WS 保活
+    void checkNasReachable()
+    initWebSocket()
     void syncAll()
   }
 }

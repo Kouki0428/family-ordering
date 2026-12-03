@@ -5,6 +5,7 @@ import { addUnread, mergeNative, systemNotifyAllowed, type UnreadItem } from './
 let ws: WebSocket | null = null
 let reconnectTimer: any = null
 let heartbeatTimer: any = null
+let reconnectAttempts = 0
 
 // 全局连接状态
 export const wsConnected = ref(false)
@@ -38,8 +39,9 @@ export function initWebSocket() {
 
   ws.onopen = () => {
     wsConnected.value = true
+    reconnectAttempts = 0
     console.log('WebSocket 已连接')
-    
+
     // 启动心跳
     startHeartbeat()
   }
@@ -102,9 +104,12 @@ function scheduleReconnect() {
   if (reconnectTimer) {
     clearTimeout(reconnectTimer)
   }
+  // 指数退避，避免 NAS 长时间离线时每 3 秒空连一次
+  const delay = Math.min(30000, 3000 * Math.pow(2, reconnectAttempts++))
   reconnectTimer = setTimeout(() => {
+    reconnectTimer = null
     initWebSocket()
-  }, 3000)
+  }, delay)
 }
 
 /**
@@ -113,7 +118,8 @@ function scheduleReconnect() {
 function startHeartbeat() {
   stopHeartbeat()
   heartbeatTimer = setInterval(() => {
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    // 页面隐藏时暂停心跳；回到前台由 App.vue 主动 initWebSocket 恢复
+    if (!document.hidden && ws && ws.readyState === WebSocket.OPEN) {
       ws.send('ping')
     }
   }, 25000)

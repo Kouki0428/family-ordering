@@ -24,11 +24,28 @@ public final class JsBridge {
         this.webView = webView;
     }
 
-    /** 离线 GET 缓存：用原生 SharedPreferences 持久化，避免 file:// localStorage 不稳定 */
+    /** 离线 GET 缓存：单条写入改为异步 apply，避免阻塞 WebView 主线程 */
     @JavascriptInterface
     public void saveOffline(String key, String value) {
         activity.getSharedPreferences(OFFLINE_PREF, Context.MODE_PRIVATE)
-                .edit().putString(key, value).commit();
+                .edit().putString(key, value).apply();
+    }
+
+    /** 前端短时间内的多次缓存写入合并到这里，一次 apply 落盘 */
+    @JavascriptInterface
+    public void saveOfflineBatch(String json) {
+        android.content.SharedPreferences.Editor editor =
+                activity.getSharedPreferences(OFFLINE_PREF, Context.MODE_PRIVATE).edit();
+        try {
+            org.json.JSONArray items = new org.json.JSONArray(json);
+            for (int i = 0; i < items.length(); i++) {
+                org.json.JSONObject item = items.getJSONObject(i);
+                editor.putString(item.getString("key"), item.getString("value"));
+            }
+        } catch (Exception ignored) {
+        } finally {
+            editor.apply();
+        }
     }
 
     @JavascriptInterface

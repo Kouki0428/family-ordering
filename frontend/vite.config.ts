@@ -36,6 +36,18 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    sourcemap: false
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        // 拆出长期缓存的 vendor，避免每次业务更新都让整个依赖包失效
+        manualChunks(id) {
+          // 不要把 element-plus 分到独立 chunk：它从 element-plus/es 桶文件按名导入，
+          // 手动成块会让 Rollup 桶文件无法 tree-shake，反而把整包打进来（曾涨到 947KB）。
+          if (id.includes('/node_modules/vue-router/')) return 'router'
+          if (id.includes('/node_modules/vue/') || id.includes('/node_modules/@vue/')) return 'vue'
+          if (id.includes('/node_modules/axios/')) return 'axios'
+        },
+      },
+    },
   }
 })

@@ -47,8 +47,50 @@ const offlineBridge = () => {
   return bridge && typeof bridge.loadOffline === 'function' && typeof bridge.saveOffline === 'function'
     ? bridge : null
 }
+
+// 原生 SharedPreferences 写入批量化：短时间内多次 GET 缓存合并成一次 apply，
+// 避免每次回调都同步 commit 卡住 WebView 主线程。
+const pendingOffline = new Map<string, string>()
+let offlineFlushTimer: ReturnType<typeof setTimeout> | null = null
+
+function scheduleOfflineFlush() {
+  if (offlineFlushTimer) return
+  offlineFlushTimer = setTimeout(() => {
+    offlineFlushTimer = null
+    flushOfflineWrites()
+  }, 100)
+}
+
+/** 立即把待写缓存刷到原生层；页面隐藏/卸载时调用 */
+export function flushOfflineWrites() {
+  if (!pendingOffline.size) return
+  const bridge = offlineBridge()
+  if (!bridge) {
+    pendingOffline.clear()
+    return
+  }
+  const items = Array.from(pendingOffline, ([key, value]) => ({ key, value }))
+  try {
+    if (typeof bridge.saveOfflineBatch === 'function') {
+      bridge.saveOfflineBatch(JSON.stringify(items))
+    } else {
+      for (const it of items) bridge.saveOffline(it.key, it.value)
+    }
+    pendingOffline.clear()
+  } catch { /* 写失败则保留待写，下次机会再试 */ }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushOfflineWrites()
+  })
+  window.addEventListener('pagehide', flushOfflineWrites)
+}
+
 const storeGet = (key: string): string | null => {
   try {
+    // 待写值立即对同一次会话可见，不能等 100ms 后原生写入完成才读到
+    if (pendingOffline.has(key)) return pendingOffline.get(key) ?? null
     const bridge = offlineBridge()
     if (bridge) return bridge.loadOffline(key)
     return localStorage.getItem(key)
@@ -57,8 +99,10 @@ const storeGet = (key: string): string | null => {
 const storeSet = (key: string, value: string) => {
   try {
     const bridge = offlineBridge()
-    if (bridge) bridge.saveOffline(key, value)
-    else localStorage.setItem(key, value)
+    if (bridge) {
+      pendingOffline.set(key, value)
+      scheduleOfflineFlush()
+    } else localStorage.setItem(key, value)
   } catch { /* 原生桥或容量异常都不允许中断页面初始化 */ }
 }
 

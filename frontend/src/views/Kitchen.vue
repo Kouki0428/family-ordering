@@ -163,7 +163,9 @@ onMounted(() => {
       }
     }
   })
-  refreshTimer = setInterval(() => { if (nasReachable.value) loadOrders() }, 30000)
+  refreshTimer = setInterval(() => {
+    if (!document.hidden && nasReachable.value) loadOrders()
+  }, 30000)
 })
 onUnmounted(() => {
   stopConnectivityCheck()

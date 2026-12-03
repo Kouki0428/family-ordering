@@ -1,9 +1,8 @@
 import { createRouter, createWebHistory, createWebHashHistory } from 'vue-router'
+// 首屏路径保持静态引入；Admin/Profile 较重且非首屏，改为路由级懒加载
 import Order from '../views/Order.vue'
-import Admin from '../views/Admin.vue'
 import Kitchen from '../views/Kitchen.vue'
 import Login from '../views/Login.vue'
-import Profile from '../views/Profile.vue'
 import { authApi } from '../api'
 import { syncNativeUser } from '../utils/native'
 
@@ -14,9 +13,9 @@ const router = createRouter({
     { path: '/', redirect: '/login' },
     { path: '/login', component: Login, name: 'login' },
     { path: '/order', component: Order, name: 'order', meta: { requiresAuth: true } },
-    { path: '/admin', component: Admin, name: 'admin', meta: { requiresAuth: true } },
+    { path: '/admin', component: () => import('../views/Admin.vue'), name: 'admin', meta: { requiresAuth: true } },
     { path: '/kitchen', component: Kitchen, name: 'kitchen' },
-    { path: '/profile', component: Profile, name: 'profile', meta: { requiresAuth: true } },
+    { path: '/profile', component: () => import('../views/Profile.vue'), name: 'profile', meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/login' },
   ],
 })

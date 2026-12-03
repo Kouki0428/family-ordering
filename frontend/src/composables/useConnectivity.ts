@@ -33,7 +33,10 @@ export async function checkNasReachable(): Promise<boolean> {
 export function startConnectivityCheck() {
   checkNasReachable()
   if (timer) clearInterval(timer)
-  timer = setInterval(checkNasReachable, 10000)
+  timer = setInterval(() => {
+    // 后台不可见时不做无意义探测；回到前台由 App.vue 主动触发一次
+    if (typeof document === 'undefined' || document.visibilityState === 'visible') checkNasReachable()
+  }, 10000)
 }
 
 export function stopConnectivityCheck() {
