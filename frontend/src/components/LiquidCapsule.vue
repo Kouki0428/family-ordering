@@ -49,15 +49,12 @@ let observer: ResizeObserver | null = null
 let stretchTimer: ReturnType<typeof setTimeout> | undefined
 
 const activeIndex = computed(() => Math.max(0, props.options.findIndex(o => o.value === props.modelValue)))
-// --tx 同时供静态定位与伸展 keyframes 使用，保证动画过程中胶囊不跳位
-const thumbStyle = computed(() => {
-  const tx = `translateX(${thumbX.value}px)`
-  return {
-    width: `${thumbW.value}px`,
-    '--tx': tx,
-    transform: tx,
-  } as Record<string, string>
-})
+// --tx 只存像素位移值（不是整段 transform 函数），供 keyframes 内 translateX(var(--tx)) 正确展开
+const thumbStyle = computed(() => ({
+  width: `${thumbW.value}px`,
+  '--tx': `${thumbX.value}px`,
+  transform: `translateX(${thumbX.value}px)`,
+}))
 
 // 实测当前选中按钮相对轨道的位置与宽度，避免百分比在不等宽选项下错位
 function measure() {
