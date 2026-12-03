@@ -18,11 +18,16 @@ api.interceptors.request.use(config => {
 
 // ---- 离线缓存：GET 成功时缓存，断网时回退缓存，实现离线浏览 ----
 const CACHE_PREFIX = 'offline:get:'
-const cacheKey = (config: any) => CACHE_PREFIX + (config.url || '') + ':' + JSON.stringify(config.params || {})
+// 精确键：同一接口不同参数各存一份；路径键：参数不匹配时的兜底快照
+const cachePathKey = (config: any) => CACHE_PREFIX + (config.url || '')
+const cacheKey = (config: any) => cachePathKey(config) + ':' + JSON.stringify(config.params || {})
 const readCache = (config: any) => {
   try {
-    const raw = localStorage.getItem(cacheKey(config))
-    return raw ? JSON.parse(raw) : null
+    const exact = localStorage.getItem(cacheKey(config))
+    if (exact) return JSON.parse(exact)
+    // 参数变了（比如切换餐段）也要能离线看到最近一次成功加载的数据
+    const snapshot = localStorage.getItem(cachePathKey(config))
+    return snapshot ? JSON.parse(snapshot) : null
   } catch { return null }
 }
 
@@ -31,15 +36,21 @@ api.interceptors.response.use(
   response => {
     // GET 成功：缓存响应数据（排除登录等敏感接口）
     const cfg = response.config
-    if (cfg.method === 'get' && cfg.url && !cfg.url.includes('/auth/')) {
-      try { localStorage.setItem(cacheKey(cfg), JSON.stringify(response.data)) } catch { /* 容量满则忽略 */ }
+    const method = String(cfg?.method || '').toLowerCase()
+    if (method === 'get' && cfg.url && !cfg.url.includes('/auth/')) {
+      try {
+        const data = JSON.stringify(response.data)
+        localStorage.setItem(cacheKey(cfg), data)
+        localStorage.setItem(cachePathKey(cfg), data)
+      } catch { /* 容量满则忽略 */ }
     }
     return response
   },
   error => {
     const cfg = error.config
+    const method = String(cfg?.method || '').toLowerCase()
     // 网络错误（无响应）且是 GET：返回本地缓存，允许离线浏览
-    if (!error.response && cfg?.method === 'get') {
+    if (!error.response && method === 'get') {
       const cached = readCache(cfg)
       if (cached !== null) return Promise.resolve({ data: cached, status: 200, config: cfg, headers: {}, statusText: 'offline' })
     }

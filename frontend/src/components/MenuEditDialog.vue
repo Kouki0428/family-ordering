@@ -137,4 +137,9 @@ const remove = async () => {
   box-shadow: none !important;
 }
 .glass-edit-dialog .el-dialog__footer { padding-top: 6px; }
+/* 取消按钮：把通用 el-button 的纯白顶缘高光压柔，避免突兀 */
+.glass-edit-dialog .el-dialog__footer .el-button:not(.el-button--primary):not(.el-button--danger),
+.glass-confirm-dialog .el-button:not(.el-button--danger) {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.52), 0 2px 8px rgba(19,37,41,0.06);
+}
 </style>

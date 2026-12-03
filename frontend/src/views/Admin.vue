@@ -140,28 +140,7 @@
       </div>
     </div>
 
-    <el-dialog v-model="menuDialogVisible" :title="editingMenu ? '编辑菜品' : '新增菜品'">
-      <el-form :model="menuForm" label-width="80px">
-        <el-form-item label="菜品名称"><el-input v-model="menuForm.name" /></el-form-item>
-        <el-form-item label="分类">
-          <el-select v-model="menuForm.category">
-            <el-option v-for="c in ['热菜','凉菜','汤品','主食','面点','饮品','其他']" :key="c" :label="c" :value="c" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="餐段">
-          <el-select v-model="menuForm.meal_type">
-            <el-option v-for="m in meals" :key="m.value" :label="m.icon + ' ' + m.label" :value="m.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="描述"><el-input v-model="menuForm.description" type="textarea" /></el-form-item>
-        <el-form-item label="图片"><ImageUpload v-model="menuForm.image_url" /></el-form-item>
-        <el-form-item label="是否可售"><el-switch v-model="menuForm.is_available" /></el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="menuDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveMenu">保存</el-button>
-      </template>
-    </el-dialog>
+    <MenuEditDialog v-model="menuDialogVisible" :edit-menu="editingMenu" @saved="loadMenus" />
   </div>
 </template>
 
@@ -171,7 +150,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { menuApi, orderApi, authApi, usersApi, settingsApi } from '../api'
 import { useWebSocket, showNotification } from '../composables/useWebSocket'
-import ImageUpload from '../components/ImageUpload.vue'
+import MenuEditDialog from '../components/MenuEditDialog.vue'
 
 const router = useRouter()
 const { onMessage } = useWebSocket()
@@ -206,8 +185,6 @@ const meals = [
   { label: '晚餐', value: '晚餐', icon: '🌙' },
   { label: '夜宵', value: '夜宵', icon: '🌃' },
 ]
-const menuForm = ref({ name: '', category: '热菜', meal_type: '早餐', description: '', image_url: '', is_available: true })
-
 // 菜品筛选
 const menuKeyword = ref('')
 const menuCategory = ref('')
@@ -228,19 +205,8 @@ const loadOrders = async () => { try { orders.value = await orderApi.listAll() }
 const loadUsers = async () => { try { users.value = await usersApi.list() } catch { ElMessage.error('加载用户失败') } }
 
 const openMenuDialog = (menu?: any) => {
-  if (menu) { editingMenu.value = menu; menuForm.value = { ...menu, is_available: !!menu.is_available } }
-  else {
-    editingMenu.value = null
-    menuForm.value = { name: '', category: '热菜', meal_type: '早餐', description: '', image_url: '', is_available: true }
-  }
+  editingMenu.value = menu || null
   menuDialogVisible.value = true
-}
-const saveMenu = async () => {
-  try {
-    if (editingMenu.value) await menuApi.update(editingMenu.value.id, menuForm.value)
-    else await menuApi.create(menuForm.value)
-    ElMessage.success('保存成功'); menuDialogVisible.value = false; loadMenus()
-  } catch { ElMessage.error('保存失败') }
 }
 const deleteMenu = async (id: number) => {
   await ElMessageBox.confirm('确定删除？', '提示', { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' })
