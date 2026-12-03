@@ -2,11 +2,13 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.auth import get_current_user
 from app.database import init_db
+from app.mail import enabled, send_notification
 from app.websocket import manager
 from app.routers import menus, orders, auth, users, uploads
 
@@ -53,6 +55,20 @@ def root():
 def health():
     """健康检查端点"""
     return {"status": "ok"}
+
+
+@app.post("/api/mail/test")
+async def test_mail(current_user=Depends(get_current_user)):
+    """管理员测试邮件配置是否可用"""
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="仅管理员可测试")
+    if not enabled():
+        return {"ok": False, "message": "邮件通知未启用（MAIL_ENABLED 未开启）"}
+    try:
+        await send_notification("测试邮件", "如果你收到这封邮件，说明邮件通知配置成功。")
+        return {"ok": True, "message": "测试邮件已发送"}
+    except Exception as e:
+        return {"ok": False, "message": f"发送失败：{e}"}
 
 
 @app.websocket("/ws")

@@ -1,4 +1,5 @@
 """订单管理 API：菜品级四区流转（待认领 / 待掌勺 / 制作中 / 已完成）"""
+import asyncio
 from datetime import datetime, timedelta
 from typing import List, Optional
 
@@ -9,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import get_current_user
 from app.database import get_db
+from app.mail import send_notification
 from app.models import Menu, Order, User
 from app.websocket import manager
 
@@ -185,6 +187,20 @@ def _broadcast_order(order: Order, db: Session, event_type: str = "order_status_
     )
 
 
+def _order_summary(order: Order) -> str:
+    """菜品摘要，用于邮件正文"""
+    parts = [f"{i.get('name', '?')}×{i.get('quantity', 1)}" for i in _normalize_items(order)]
+    date = order.meal_date or ""
+    time = order.meal_time or MEAL_TIMES.get(order.meal_type, "")
+    when = f"{date} {time}".strip()
+    return f"餐段：{order.meal_type or '早餐'}" + (f" · {when}" if when else "") + "\n" + "、".join(parts)
+
+
+def notify_mail(title: str, body: str, extra: str = "") -> None:
+    """后台发邮件，不阻塞业务主流程"""
+    asyncio.create_task(send_notification(title, body, extra))
+
+
 async def broadcast_order_created(order: Order, db: Session):
     await _broadcast_order(order, db, "order_created")
 
@@ -324,6 +340,11 @@ async def create_order(
     db.refresh(db_order)
 
     await broadcast_order_created(db_order, db)
+    notify_mail(
+        f"新报餐 · #{db_order.id}",
+        f"{current_user.username} 提交了新的报餐",
+        _order_summary(db_order) + (f"\n备注：{db_order.note}" if db_order.note else ""),
+    )
     return _serialize_order(db_order, current_user.username)
 
 
@@ -381,6 +402,13 @@ async def update_item_zone(
     db.refresh(order)
 
     await _broadcast_order(order, db, "item_zone_changed")
+    # 只在整单完成时发邮件，避免每次流转都发（高频事件）
+    if _derive_status(items) == ZONE_DONE:
+        notify_mail(
+            f"菜品已齐 · #{order.id}",
+            f"{current_user.username} 完成了最后一道菜，可以开饭了",
+            _order_summary(order),
+        )
     return _serialize_order(order, _order_username(db, order))
 
 
@@ -438,6 +466,12 @@ async def rate_item(
             "cook_name": _username_of(db, cook_id),
         },
     })
+    rating = item["rating"]
+    notify_mail(
+        f"收到菜品评价 · #{order.id}",
+        f"{current_user.username} 评价了「{item.get('name', '菜品')}」",
+        f"{rating.get('stars', 0)} 星\n{rating.get('comment', '暂无评语')}",
+    )
     return _serialize_order(order, _order_username(db, order))
 
 
@@ -520,4 +554,9 @@ async def cancel_order(
     db.refresh(order)
 
     await _broadcast_order(order, db, "order_cancelled")
+    notify_mail(
+        f"订单已取消 · #{order.id}",
+        f"{current_user.username} 取消了一笔报餐",
+        _order_summary(order),
+    )
     return _serialize_order(order, _order_username(db, order))
