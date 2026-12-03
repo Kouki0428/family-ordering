@@ -50,6 +50,12 @@ public final class JsBridge {
         }
     }
 
+    /** 前端同步完成后主动刷新桌面卡片 */
+    @JavascriptInterface
+    public void refreshWidget() {
+        OrderWidget.refresh(activity);
+    }
+
     @JavascriptInterface
     public void removeOffline(String key) {
         activity.getSharedPreferences(OFFLINE_PREF, Context.MODE_PRIVATE)

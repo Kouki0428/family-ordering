@@ -3,4 +3,18 @@
     <string name="app_name">点餐</string>
     <string name="push_channel_name">点餐推送</string>
     <string name="push_channel_desc">报餐、认领和评价消息</string>
+
+    <string name="shortcut_order_short">报餐</string>
+    <string name="shortcut_order_long">打开报餐页</string>
+    <string name="shortcut_kitchen_short">后厨</string>
+    <string name="shortcut_kitchen_long">打开后厨看板</string>
+    <string name="shortcut_profile_short">我的</string>
+    <string name="shortcut_profile_long">打开我的页面</string>
+    <string name="shortcut_admin_short">管理</string>
+    <string name="shortcut_admin_long">打开管理页</string>
+
+    <string name="widget_title">家庭点餐</string>
+    <string name="widget_order">报餐</string>
+    <string name="widget_kitchen">后厨</string>
+    <string name="widget_not_logged_in">未登录，请先打开应用</string>
 </resources>

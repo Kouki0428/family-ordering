@@ -75,7 +75,7 @@ public final class MainActivity extends AppCompatActivity {
             }
         });
         webView.addJavascriptInterface(new JsBridge(this, webView), "AndroidApp");
-        loadLocalPage();
+        applyTargetIntent(getIntent());
         applyStatusBarInset();
 
         requestNotificationPermission();
@@ -84,6 +84,31 @@ public final class MainActivity extends AppCompatActivity {
         // 静默更新：后台下载/校验/切换，不弹提示也不打断当前页面；
         // 新资源在下次启动（或下次手动刷新）时自动生效。
         UpdateManager.check(this, (changed, message) -> Log.i("FamilyOrderUpdate", message));
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        // 应用已在前台时，快捷方式/桌面卡片点击会走这里，直接切到目标页
+        applyTargetIntent(intent);
+    }
+
+    /** 长按快捷按钮 / 桌面卡片跳转：把目标路由写到 WebView 的 hash */
+    private void applyTargetIntent(Intent intent) {
+        if (webView == null) return;
+        String target = intent == null ? null : intent.getStringExtra(OrderWidget.EXTRA_TARGET);
+        String hash = "#/order";
+        if ("kitchen".equals(target)) hash = "#/kitchen";
+        else if ("profile".equals(target)) hash = "#/profile";
+        else if ("admin".equals(target)) hash = "#/admin";
+
+        String current = webView.getUrl();
+        if (current == null || !current.startsWith("file:")) {
+            loadLocalPage(hash);
+        } else {
+            webView.evaluateJavascript("location.hash='" + hash + "'", null);
+        }
     }
 
     /** 沉浸式状态栏：透明背景 + 深色图标 + 内容延伸到状态栏下方 */
@@ -120,9 +145,9 @@ public final class MainActivity extends AppCompatActivity {
         androidx.core.view.ViewCompat.requestApplyInsets(webView);
     }
 
-    private void loadLocalPage() {
+    private void loadLocalPage(String hash) {
         File index = new File(UpdateManager.currentDir(this), "index.html");
-        webView.loadUrl("file://" + index.getAbsolutePath() + "#/order");
+        webView.loadUrl("file://" + index.getAbsolutePath() + hash);
     }
 
     private void requestNotificationPermission() {

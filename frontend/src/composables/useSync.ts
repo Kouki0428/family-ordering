@@ -123,6 +123,8 @@ export async function syncAll(): Promise<void> {
       const now = new Date().toISOString()
       offlineSetSyncAt(now)
       lastSyncAt.value = now
+      // 原生层立刻重绘桌面卡片，不等系统 30 分钟轮询
+      try { (window as any).AndroidApp?.refreshWidget?.() } catch { /* 浏览器无桥，忽略 */ }
     }
   } catch (e: any) {
     // 同步失败不打扰用户：各页面仍按原逻辑读缓存 / 发请求

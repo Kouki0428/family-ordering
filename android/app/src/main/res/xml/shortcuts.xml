@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="order"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_order"
+        android:shortcutShortLabel="@string/shortcut_order_short"
+        android:shortcutLongLabel="@string/shortcut_order_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.family.ordering"
+            android:targetClass="com.family.ordering.MainActivity">
+            <extra android:name="shortcut_target" android:value="order" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="kitchen"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_kitchen"
+        android:shortcutShortLabel="@string/shortcut_kitchen_short"
+        android:shortcutLongLabel="@string/shortcut_kitchen_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.family.ordering"
+            android:targetClass="com.family.ordering.MainActivity">
+            <extra android:name="shortcut_target" android:value="kitchen" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="profile"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_profile"
+        android:shortcutShortLabel="@string/shortcut_profile_short"
+        android:shortcutLongLabel="@string/shortcut_profile_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.family.ordering"
+            android:targetClass="com.family.ordering.MainActivity">
+            <extra android:name="shortcut_target" android:value="profile" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="admin"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_admin"
+        android:shortcutShortLabel="@string/shortcut_admin_short"
+        android:shortcutLongLabel="@string/shortcut_admin_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.family.ordering"
+            android:targetClass="com.family.ordering.MainActivity">
+            <extra android:name="shortcut_target" android:value="admin" />
+        </intent>
+    </shortcut>
+</shortcuts>
