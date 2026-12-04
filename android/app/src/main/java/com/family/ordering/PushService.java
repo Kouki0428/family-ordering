@@ -152,13 +152,26 @@ public final class PushService extends Service {
             JSONObject data = msg.optJSONObject("data");
             if (data == null) return;
             String title = null, body = null;
-            // 事件名统一到四个分类：order_created / order_done / item_rated / order_cancelled
+            // 事件名统一到六类：order_created / assigned_to_you / order_claimed / order_done / item_rated / order_cancelled
             String eventType = "item_zone_changed".equals(type) || "order_status_changed".equals(type)
                     ? "order_done" : type;
             // 「给谁吃」：下单人自己不推；用餐人单独推「有人给你点餐」；其他人推「新报餐」
             boolean forMe = false;
             int myId = AppConfig.getUserId(this);
             JSONObject orderObj = data.optJSONObject("order");
+            // 「有人接单」只推给下单人本人，不推给接单人和其他人
+            boolean claimHandled = false;
+            JSONObject claim = data.optJSONObject("claim");
+            if ("item_zone_changed".equals(type) && claim != null && myId > 0
+                    && orderObj != null && orderObj.optInt("user_id", -1) == myId
+                    && claim.optInt("by", -1) != myId) {
+                title = "有人接下你的报餐啦";
+                body = claim.optString("by_name", "家人") + " 接下了「"
+                        + claim.optString("item_name", "菜品") + "」，订单 #"
+                        + claim.optInt("order_id", orderObj.optInt("id"));
+                eventType = "order_claimed";
+                claimHandled = true;
+            }
             if ("order_created".equals(type) && myId > 0 && orderObj != null) {
                 if (orderObj.optInt("user_id", -1) == myId) return;  // 自己下的单不推给自己
                 JSONArray assignees = data.optJSONArray("assignees");
@@ -203,6 +216,7 @@ public final class PushService extends Service {
                     break;
                 }
                 case "item_zone_changed": {
+                    if (claimHandled) break;
                     JSONObject order = data.optJSONObject("order");
                     if (order == null) return;
                     title = "菜品状态更新";

@@ -170,7 +170,7 @@ def _order_username(db: Session, order: Order) -> Optional[str]:
     return _username_of(db, order.user_id)
 
 
-def _broadcast_order(order: Order, db: Session, event_type: str = "order_status_changed"):
+def _broadcast_order(order: Order, db: Session, event_type: str = "order_status_changed", extra: dict = None):
     username = _order_username(db, order)
     # 汇总被指定为用餐人的成员，供前端/APK 判断「给你点了菜」
     assignees = []
@@ -178,27 +178,25 @@ def _broadcast_order(order: Order, db: Session, event_type: str = "order_status_
         aid = i.get("assignee_id")
         if aid is not None and not any(a["id"] == aid for a in assignees):
             assignees.append({"id": aid, "name": i.get("assignee_name") or ""})
-    return manager.broadcast(
-        {
-            "type": event_type,
-            "data": {
-                "assignees": assignees,
-                "order": {
-                    "id": order.id,
-                    "user_id": order.user_id,
-                    "status": CANCELLED if order.cancelled else _derive_status(_normalize_items(order)),
-                    "meal_type": order.meal_type or "早餐",
-                    "meal_date": order.meal_date or "",
-                    "meal_time": order.meal_time or MEAL_TIMES.get(order.meal_type, ""),
-                    "items": _normalize_items(order),
-                    "note": order.note or "",
-                    "username": username,
-                    "created_at": order.created_at.isoformat() if order.created_at else None,
-                    "updated_at": order.updated_at.isoformat() if order.updated_at else None,
-                }
-            },
-        }
-    )
+    data = {
+        "assignees": assignees,
+        "order": {
+            "id": order.id,
+            "user_id": order.user_id,
+            "status": CANCELLED if order.cancelled else _derive_status(_normalize_items(order)),
+            "meal_type": order.meal_type or "早餐",
+            "meal_date": order.meal_date or "",
+            "meal_time": order.meal_time or MEAL_TIMES.get(order.meal_type, ""),
+            "items": _normalize_items(order),
+            "note": order.note or "",
+            "username": username,
+            "created_at": order.created_at.isoformat() if order.created_at else None,
+            "updated_at": order.updated_at.isoformat() if order.updated_at else None,
+        },
+    }
+    if extra:
+        data.update(extra)
+    return manager.broadcast({"type": event_type, "data": data})
 
 
 def _order_summary(order: Order) -> str:
@@ -474,6 +472,8 @@ async def update_item_zone(
         raise HTTPException(status_code=403, detail="当前状态不能这样流转，或你没有权限")
 
     old_zone = item.get("zone")
+    # 待认领 -> 待掌勺 才算「接单」，给下单人单独推一条
+    claimed = update.zone == ZONE_COOK and old_zone == ZONE_CLAIM
     item["zone"] = update.zone
     if update.zone == ZONE_COOK and old_zone == ZONE_CLAIM:
         item["claimed_by"] = current_user.id
@@ -493,7 +493,27 @@ async def update_item_zone(
     db.commit()
     db.refresh(order)
 
-    await _broadcast_order(order, db, "item_zone_changed")
+    claim_extra = None
+    if claimed:
+        claim_extra = {
+            "claim": {
+                "order_id": order.id,
+                "item_index": item_index,
+                "item_name": item.get("name", "菜品"),
+                "by": current_user.id,
+                "by_name": current_user.username or "家人",
+                "orderer_id": order.user_id,
+            }
+        }
+    await _broadcast_order(order, db, "item_zone_changed", claim_extra)
+    if claimed and order.user_id and order.user_id != current_user.id:
+        notify_mail(
+            f"有人接下你的报餐 · #{order.id}",
+            f"{current_user.username or '家人'} 接下了你点的「{item.get('name', '菜品')}」",
+            _order_summary(order),
+            event_type="order_claimed",
+            only_user_ids=[order.user_id],
+        )
     # 只在整单完成时发邮件，避免每次流转都发（高频事件）
     if _derive_status(items) == ZONE_DONE:
         notify_mail(

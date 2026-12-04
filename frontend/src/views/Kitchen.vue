@@ -156,6 +156,13 @@ onMounted(() => {
         if (forMe) showNotification('有人给你点餐', `${data.data?.order?.username || '家人'} 点了你爱吃的，订单 #${data.data?.order?.id}`, 'warning', 'assigned_to_you')
         else showNotification('新报餐', `订单 #${data.data?.order?.id} 已提交`, 'warning', 'order_created')
       }
+      if (data.type === 'item_zone_changed') {
+        const claim = data.data?.claim
+        const order = data.data?.order || {}
+        if (claim && order.user_id === user.value.id && claim.by !== user.value.id) {
+          showNotification('有人接下你的报餐啦', `${claim.by_name || '家人'} 接下了「${claim.item_name || '菜品'}」，订单 #${claim.order_id || order.id}`, 'success', 'order_claimed')
+        }
+      }
       // 只给真正掌勺的人弹评价通知；其他人看板上的星级照常刷新
       if (data.type === 'item_rated' && data.data?.cook_id === user.value.id) {
         const r = data.data.rating || {}

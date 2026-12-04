@@ -445,6 +445,13 @@ onMounted(async () => {
           }
         }
       }
+      else if (data.type === 'item_zone_changed') {
+        const claim = data.data?.claim
+        const order = data.data?.order || {}
+        if (claim && order.user_id === user.value.id && claim.by !== user.value.id) {
+          showNotification('有人接下你的报餐啦', `${claim.by_name || '家人'} 接下了「${claim.item_name || '菜品'}」，订单 #${claim.order_id || order.id}`, 'success', 'order_claimed')
+        }
+      }
       else if (data.type === 'order_cancelled') showNotification('订单取消', `订单 #${data.data?.order?.id} 已取消`, 'warning', 'order_cancelled')
     }
   })
