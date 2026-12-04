@@ -117,12 +117,18 @@ public final class MainActivity extends AppCompatActivity {
         // 关键：让内容真正延伸到状态栏下方（老 setSystemUiVisibility 不做这个）
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false);
         window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        window.setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // 避免 Android 10+ 给透明导航栏自动加灰色遮罩
+            window.setNavigationBarContrastEnforced(false);
+        }
         androidx.core.view.WindowInsetsControllerCompat controller =
                 new androidx.core.view.WindowInsetsControllerCompat(window, window.getDecorView());
-        controller.setAppearanceLightStatusBars(true);  // 深色图标
+        controller.setAppearanceLightStatusBars(true);  // 深色状态栏图标
+        controller.setAppearanceLightNavigationBars(true);  // 深色导航栏图标
     }
 
-    /** 把状态栏高度与横屏挖孔安全区注入前端 CSS 变量，旋转屏幕时自动更新 */
+    /** 把状态栏、底部导航栏与横屏挖孔安全区注入前端 CSS 变量，旋转屏幕时自动更新 */
     private void applyStatusBarInset() {
         int height = 0;
         int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
@@ -133,11 +139,16 @@ public final class MainActivity extends AppCompatActivity {
         // 用监听器代替一次性读取：onCreate 时 WindowInsets 可能尚未就绪，横竖屏切换也需要重新注入
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(webView, (v, insets) -> {
             var cutout = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            var bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars());
+            var gestures = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemGestures());
             int sl = Math.round(cutout.left / density);
             int sr = Math.round(cutout.right / density);
             int st = Math.max(h, Math.round(cutout.top / density));
+            // 虚拟按键取 navigationBars，手势导航取 systemGestures；两者取最大值避免重复叠加
+            int sb = Math.round(Math.max(bars.bottom, gestures.bottom) / density);
             webView.evaluateJavascript(
                     "document.documentElement.style.setProperty('--safe-top','" + st + "px');"
+                    + "document.documentElement.style.setProperty('--safe-bottom','" + sb + "px');"
                     + "document.documentElement.style.setProperty('--safe-left','" + sl + "px');"
                     + "document.documentElement.style.setProperty('--safe-right','" + sr + "px');", null);
             return insets;
