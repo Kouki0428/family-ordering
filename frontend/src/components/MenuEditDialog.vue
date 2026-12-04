@@ -58,8 +58,9 @@ const meals = [
   { label: '午餐', value: '午餐', icon: '☀️' },
   { label: '晚餐', value: '晚餐', icon: '🌙' },
   { label: '夜宵', value: '夜宵', icon: '🌃' },
+  { label: '其它', value: '其它', icon: '🍽️' },
 ]
-const categories = ['热菜', '凉菜', '汤品', '主食', '面点', '饮品', '其他']
+const categories = ['热菜', '凉菜', '汤品', '主食', '面点', '饮品', '其它']
 
 const emptyForm = () => ({
   name: '',
@@ -76,7 +77,12 @@ import { watch } from 'vue'
 watch(() => props.modelValue, (open) => {
   if (!open) return
   form.value = props.editMenu
-    ? { ...props.editMenu, is_available: !!props.editMenu.is_available }
+    ? {
+        ...props.editMenu,
+        // 兼容旧数据里写作「其他」的分类，编辑保存后自动统一为「其它」
+        category: props.editMenu.category === '其他' ? '其它' : props.editMenu.category,
+        is_available: !!props.editMenu.is_available,
+      }
     : emptyForm()
 })
 

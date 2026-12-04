@@ -290,11 +290,17 @@ const hydrateFromCache = (url: string, target: { value: any }) => {
   const cached = offlineSnapshot(url)
   if (Array.isArray(cached)) target.value = cached
 }
+// 兼容旧数据里写作「其他」的分类，统一显示为「其它」
+const normalizeMenuCategory = (list: any[]) =>
+  (list || []).map((m: any) => m && m.category === '其他' ? { ...m, category: '其它' } : m)
 // 菜单优先从跨餐段累积缓存按当前餐段筛选，避免只拿到最后加载餐段的几道菜
 const hydrateMenus = () => {
-  const cached = offlineMenusForMeal(selectedMealType.value)
-  if (Array.isArray(cached)) menus.value = cached
-  else hydrateFromCache('/api/menus/', menus)
+  const cached = normalizeMenuCategory(offlineMenusForMeal(selectedMealType.value))
+  if (cached.length) menus.value = cached
+  else {
+    const snap = normalizeMenuCategory(offlineSnapshot('/api/menus/'))
+    if (Array.isArray(snap)) menus.value = snap
+  }
 }
 // 前台断网时立即用缓存重新填满，避免刷新请求把界面数据带走
 const hydrateAllFromCache = () => {
@@ -310,10 +316,11 @@ watch(nasReachable, (ok) => { if (!ok) hydrateAllFromCache() })
 const loadMenus = async () => {
   hydrateMenus()
   try {
-    const list = await menuApi.list(selectedMealType.value)
+    const list = normalizeMenuCategory(await menuApi.list(selectedMealType.value))
     menus.value = list
     offlineMergeMenus(list)
     offlineSave('/api/menus/', list)
+    if (selectedCategory.value === '其他') selectedCategory.value = '其它'
     // 切餐段后旧分类可能不存在，重置为「全部」，避免胶囊在失效项与首项之间来回抽动
     const cats = ['全部', ...Array.from(new Set((list || []).map((m: any) => m.category).filter(Boolean)))]
     if (!cats.includes(selectedCategory.value)) selectedCategory.value = '全部'

@@ -188,6 +188,7 @@ const meals = [
   { label: '午餐', value: '午餐', icon: '☀️' },
   { label: '晚餐', value: '晚餐', icon: '🌙' },
   { label: '夜宵', value: '夜宵', icon: '🌃' },
+  { label: '其它', value: '其它', icon: '🍽️' },
 ]
 // 菜品筛选
 const menuKeyword = ref('')
@@ -204,16 +205,19 @@ const filteredMenus = computed(() => menus.value.filter((m: any) => {
 }))
 const resetMenuFilters = () => { menuKeyword.value = ''; menuCategory.value = ''; menuMealType.value = ''; menuAvailable.value = '' }
 
+const normalizeMenuCategory = (list: any[]) =>
+  (list || []).map((m: any) => m && m.category === '其他' ? { ...m, category: '其它' } : m)
 const loadMenus = async () => {
   // 管理页看全量：用不带餐段筛选的累积缓存，避免只显示某餐段的几道菜
-  const cached = offlineAllMenus()
-  if (Array.isArray(cached) && cached.length) menus.value = cached
+  const cached = normalizeMenuCategory(offlineAllMenus())
+  if (cached.length) menus.value = cached
   else {
-    const snap = offlineSnapshot('/api/menus/')
-    if (Array.isArray(snap)) menus.value = snap
+    const snap = normalizeMenuCategory(offlineSnapshot('/api/menus/'))
+    if (snap.length) menus.value = snap
   }
+  if (menuCategory.value === '其他') menuCategory.value = '其它'
   try {
-    const list = await menuApi.list(undefined, true)
+    const list = normalizeMenuCategory(await menuApi.list(undefined, true))
     menus.value = list
     offlineSave('/api/menus/', list)
     // 管理页拿到的是完整列表，直接替换累积缓存（同步删除结果）
