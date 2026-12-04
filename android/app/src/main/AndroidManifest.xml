@@ -44,6 +44,50 @@
                 android:resource="@xml/appwidget_info" />
         </receiver>
 
+        <receiver
+            android:name=".OrderWidgetMini"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/appwidget_info_mini" />
+        </receiver>
+
+        <receiver
+            android:name=".OrderWidgetCompact"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/appwidget_info_compact" />
+        </receiver>
+
+        <receiver
+            android:name=".OrderWidgetSquare"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/appwidget_info_square" />
+        </receiver>
+
+        <receiver
+            android:name=".OrderWidgetWide"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/appwidget_info_wide" />
+        </receiver>
+
         <service
             android:name=".PushService"
             android:exported="false"
