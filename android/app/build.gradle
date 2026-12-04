@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application'
 }
 
+// 统一版本号：应用显示名与 APK 文件名都会自动带上它
+def appVersion = '1.0.0'
+
 // 正式签名密码只从本地 local.properties 读取，不写进版本库
 def keystoreProps = new Properties()
 def keystorePropsFile = rootProject.file('local.properties')
@@ -18,7 +21,9 @@ android {
         minSdk 24
         targetSdk 34
         versionCode 1
-        versionName '1.0.0'
+        versionName appVersion
+        // 由 Gradle 生成 app_name，避免手工维护显示名里的版本号
+        resValue "string", "app_name", "点餐 v${appVersion}"
     }
 
     signingConfigs {
@@ -35,6 +40,13 @@ android {
             signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    // 产物统一命名：family-ordering-v<version>-<buildType>.apk
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            output.outputFileName = "family-ordering-v${variant.versionName}-${variant.buildType.name}.apk"
         }
     }
 
