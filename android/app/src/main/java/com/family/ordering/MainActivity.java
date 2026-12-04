@@ -6,9 +6,13 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -19,11 +23,17 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 
 import java.io.File;
+import java.io.IOException;
 
 public final class MainActivity extends AppCompatActivity {
+    private static final int REQ_FILE_CHOOSER = 2002;
+    private static final int REQ_CAMERA_PERMISSION = 2003;
     private WebView webView;
+    private ValueCallback<Uri[]> filePathCallback;
+    private Uri cameraImageUri;
     private static volatile boolean foreground = false;
     public static boolean isForeground() { return foreground; }
 
@@ -74,6 +84,24 @@ public final class MainActivity extends AppCompatActivity {
                 return false;
             }
         });
+        // 编辑菜品里的 <input type="file"> 需要 WebChromeClient 才能调出相册/相机
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = callback;
+                boolean hasCamera = getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);
+                if (hasCamera && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    ActivityCompat.requestPermissions(MainActivity.this,
+                            new String[]{Manifest.permission.CAMERA}, REQ_CAMERA_PERMISSION);
+                    return true;
+                }
+                showImageChooser(params);
+                return true;
+            }
+        });
         webView.addJavascriptInterface(new JsBridge(this, webView), "AndroidApp");
         applyTargetIntent(getIntent());
         applyStatusBarInset();
@@ -84,6 +112,88 @@ public final class MainActivity extends AppCompatActivity {
         // 静默更新：后台下载/校验/切换，不弹提示也不打断当前页面；
         // 新资源在下次启动（或下次手动刷新）时自动生效。
         UpdateManager.check(this, (changed, message) -> Log.i("FamilyOrderUpdate", message));
+    }
+
+    /** 相册 + 相机二选一；拒绝相机权限时仍可从相册选图 */
+    private void showImageChooser(WebChromeClient.FileChooserParams params) {
+        String mime = "image/*";
+        if (params != null && params.getAcceptTypes() != null) {
+            for (String t : params.getAcceptTypes()) {
+                if (t != null && !t.trim().isEmpty()) { mime = t.trim(); break; }
+            }
+        }
+        Intent gallery = new Intent(Intent.ACTION_GET_CONTENT);
+        gallery.setType(mime);
+        gallery.addCategory(Intent.CATEGORY_OPENABLE);
+        Intent chooser = Intent.createChooser(gallery, "选择图片");
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED) {
+            Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            if (camera.resolveActivity(getPackageManager()) != null) {
+                File base = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+                if (base != null) {
+                    File dir = new File(base, "camera");
+                    if (!dir.exists()) dir.mkdirs();
+                    try {
+                        File photo = File.createTempFile("dish-", ".jpg", dir);
+                        cameraImageUri = FileProvider.getUriForFile(
+                                this, getPackageName() + ".fileprovider", photo);
+                        camera.putExtra(MediaStore.EXTRA_OUTPUT, cameraImageUri);
+                        camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                        chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{camera});
+                    } catch (IOException | IllegalArgumentException e) {
+                        cameraImageUri = null;
+                    }
+                }
+            }
+        }
+        try {
+            startActivityForResult(chooser, REQ_FILE_CHOOSER);
+        } catch (Exception e) {
+            cancelFileChooser();
+        }
+    }
+
+    private void cancelFileChooser() {
+        if (filePathCallback != null) {
+            filePathCallback.onReceiveValue(null);
+            filePathCallback = null;
+        }
+        cameraImageUri = null;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_CAMERA_PERMISSION) {
+            // 用户拒绝相机也继续弹相册，不让上传卡死
+            showImageChooser(null);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_FILE_CHOOSER || filePathCallback == null) return;
+        Uri[] results = null;
+        if (resultCode == RESULT_OK) {
+            if (data != null && data.getData() != null) {
+                results = new Uri[]{data.getData()};
+            } else if (cameraImageUri != null) {
+                // 相机走 EXTRA_OUTPUT，data 通常为空
+                results = new Uri[]{cameraImageUri};
+            } else if (data != null && data.getClipData() != null) {
+                android.content.ClipData clip = data.getClipData();
+                results = new Uri[clip.getItemCount()];
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    results[i] = clip.getItemAt(i).getUri();
+                }
+            }
+        }
+        filePathCallback.onReceiveValue(results);
+        filePathCallback = null;
+        cameraImageUri = null;
     }
 
     @Override
