@@ -77,12 +77,17 @@ const rateTarget = ref<{ order: any; item: any; index: number } | null>(null)
 const rateStars = ref(5)
 const rateComment = ref('')
 const shortDate = (d?: string) => d ? d.slice(5).replace('-', '/') + ' ' : ''
-// 掌勺人优先按实际出餐/开火的人算，其次才是认领人
-const isCook = (entry: any) => [entry.item.done_by, entry.item.made_by, entry.item.claimed_by].includes(user.value.id)
+const myId = computed(() => Number(user.value.id))
+// 与后端保持一致：实际出餐人 > 开火人 > 认领人，只取优先级最高的那一个。
+// 不能把「认领人」也算进去——用餐人必须先认领自己的菜，但饭可能是别人做的。
+const isCook = (entry: any) => {
+  const cook = entry.item.done_by ?? entry.item.made_by ?? entry.item.claimed_by
+  return cook != null && Number(cook) === myId.value
+}
 const canRate = (entry: any) => {
   if (isCook(entry)) return false
   const assignee = entry.item.assignee_id
-  return assignee == null || assignee === user.value.id
+  return assignee == null || Number(assignee) === myId.value
 }
 const openRate = (entry: any) => {
   rateTarget.value = entry
