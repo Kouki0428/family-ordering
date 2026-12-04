@@ -2,7 +2,7 @@ plugins {
     id 'com.android.application'
 }
 
-// 统一版本号：应用显示名与 APK 文件名都会自动带上它
+// 统一版本号：APK 文件名带上它；应用显示名保持「点餐」
 def appVersion = '1.0.0'
 
 // 正式签名密码只从本地 local.properties 读取，不写进版本库
@@ -22,8 +22,6 @@ android {
         targetSdk 34
         versionCode 1
         versionName appVersion
-        // 由 Gradle 生成 app_name，避免手工维护显示名里的版本号
-        resValue "string", "app_name", "点餐 v${appVersion}"
     }
 
     signingConfigs {
